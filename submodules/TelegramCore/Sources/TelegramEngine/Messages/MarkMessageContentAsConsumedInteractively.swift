@@ -231,7 +231,7 @@ func markMessageContentAsConsumedRemotely(transaction: Transaction, messageId: M
                     
                     if message.id.peerId.namespace == Namespaces.Peer.SecretChat {
                     } else {
-                        let keepViewOnce = sgKeepViewOnceMediaEnabled() && attribute.timeout == viewOnceTimeout
+                        let keepViewOnce = sgKeepViewOnceMediaEnabled()
                         for i in 0 ..< updatedMedia.count {
                             if !keepViewOnce, attribute.timeout == viewOnceTimeout || timestamp >= autoremoveExpiryTimestamp(countdownBeginTime: countdownBeginTime, timeout: attribute.timeout) {
                                 if let _ = updatedMedia[i] as? TelegramMediaImage {

@@ -20,7 +20,7 @@ paths = [
     "submodules/TelegramUI/Sources/ManagedAudioRecorder.swift",
     "mod-tools/tests/SGVoiceChangerTests.swift",
     "submodules/SettingsUI/Sources/Themes/ThemeSettingsController.swift",
-    "Swiftgram/SGSettingsUI/Sources/SGModIconsController.swift",
+    "submodules/SettingsUI/Sources/Themes/ThemeSettingsAppIconItem.swift",
     "Swiftgram/SGProUI/Sources/SGProUI.swift",
     "Swiftgram/SGProUI/Sources/AppBadgeSelectorController.swift",
     "submodules/TelegramUI/Sources/OpenUrl.swift",

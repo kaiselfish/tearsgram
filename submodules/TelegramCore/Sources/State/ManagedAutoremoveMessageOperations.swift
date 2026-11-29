@@ -120,7 +120,7 @@ func managedAutoremoveMessageOperations(network: Network, postbox: Postbox, isRe
                             // The retained row has no TTL attribute. Explicitly
                             // remove the timer entry to avoid scheduling it again.
                             transaction.clearTimestampBasedAttribute(id: entry.messageId, tag: tag)
-                        } else if sgKeepViewOnceMediaEnabled(), message.flags.contains(.Incoming), message.containsSecretMedia, let autoclear = message.autoclearAttribute, autoclear.timeout == viewOnceTimeout {
+                        } else if sgKeepViewOnceMediaEnabled(), message.flags.contains(.Incoming), message.containsSecretMedia, message.autoclearAttribute != nil {
                             // tearsgram: a one-time photo or video has just been
                             // viewed. Drop the one-time attributes and keep the
                             // media, so the message turns into an ordinary

@@ -507,13 +507,15 @@ public class Window1 {
     public init(hostView: WindowHostView, statusBarHost: StatusBarHost?) {
         self.hostView = hostView
         self.badgeView = UIImageView()
-        // Empty value (fresh install) means the tearsgram badge. Any saved
-        // stock asset name, including "Components/AppBadge", wins over it.
+        // Empty value (fresh install) means the Trollface badge. The old
+        // "tearsgram" text badge is migrated to Trollface as well. Any other
+        // saved stock asset name, including "Components/AppBadge", wins.
         let savedBadge = SGSimpleSettings.shared.customAppBadge
-        if !savedBadge.isEmpty, savedBadge != "TearsgramAppBadge", let image = UIImage(bundleImageName: savedBadge) {
+        let normalizedBadge = (savedBadge.isEmpty || savedBadge == "TearsgramAppBadge") ? "TearsgramTrollfaceBadge" : savedBadge
+        if let image = UIImage(bundleImageName: normalizedBadge) {
             self.badgeView.image = image
         } else {
-            self.badgeView.image = UIImage(bundleImageName: "TearsgramAppBadge") ?? tearsgramAppBadgeImage()
+            self.badgeView.image = UIImage(bundleImageName: "TearsgramTrollfaceBadge") ?? tearsgramAppBadgeImage()
         }
         self.badgeView.isHidden = true
         

@@ -4,9 +4,9 @@
 
 | Файл | Изменение |
 | --- | --- |
-| `Swiftgram/SGProUI/Sources/AppBadgeSelectorController.swift` | Полная замена. Первым и дефолтным значком становится `TearsgramAppBadge`; добавлены `Twilight` (`TearsgramTwilightBadge`) и `Trollface` (`TearsgramTrollfaceBadge`), затем штатный `Components/AppBadge` и остальные стоковые; убран гейт Pro; выбор применяется к `mainWindow.badgeView.image` сразу |
-| `submodules/Display/Source/WindowContent.swift` | `niggagramAppBadgeImage()` → `tearsgramAppBadgeImage()` (чёрная пилюля-градиент и белая серифная надпись `tearsgram`, без рамки); в `Window1.init` значение по умолчанию — tearsgram, стоковый ассет — если он сохранён пользователем |
-| `Swiftgram/SGSettingsUI/Sources/SGModSettingsController.swift` | `import SGProUI`; `SGModLink.appBadge`; строка «Значок приложения / App badge» в разделе «Оформление»; переход на `sgAppBadgeSettingsController`; заголовок экрана `Nigga` → `tearsgram` |
+| `Swiftgram/SGProUI/Sources/AppBadgeSelectorController.swift` | Полная замена. Первым и дефолтным значком становится `Trollface` (`TearsgramTrollfaceBadge`); добавлены `Twilight` (`TearsgramTwilightBadge`) и текстовый `tearsgram` (`TearsgramAppBadge`), затем штатный `Components/AppBadge` и остальные стоковые; убран гейт Pro; старый сохранённый выбор `TearsgramAppBadge` и пустое значение мигрируют на Trollface; выбор применяется к `mainWindow.badgeView.image` сразу |
+| `submodules/Display/Source/WindowContent.swift` | `niggagramAppBadgeImage()` → `tearsgramAppBadgeImage()` (чёрная пилюля-градиент и белая серифная надпись `tearsgram`, без рамки); в `Window1.init` значение по умолчанию — Trollface, пустое и старое `TearsgramAppBadge` нормализуются в `TearsgramTrollfaceBadge` |
+| `Swiftgram/SGSettingsUI/Sources/SGModSettingsController.swift` | `import SGProUI`; `SGModLink.appBadge` и `SGModLink.badges`; строки «Значок приложения / App badge» и «Бейджи аккаунтов / Account badges» в разделе «Оформление»; переходы на `sgAppBadgeSettingsController` и `sgBadgesController`; «Иконка приложения» теперь открывает штатный выбор иконки `themeSettingsController(context:focusOnItemTag: .icon)`; заголовок экрана `Nigga` → `tearsgram` |
 | `Swiftgram/SGSettingsUI/Sources/SGSettingsController.swift` | `SGDisclosureLink.tearsgram`; заголовок-секция `tearsgram` и ссылка `Приватность, удалённые сообщения, значок / Privacy, deleted messages, app badge` вверху списка; в обработчике `link` — `pushControllerImpl?(sgModSettingsController(context: context))` |
 | `Swiftgram/SGTelegramUIExtensions/Sources/SGTelegramUIExtensions.swift` | внутренние роуты `case "tearsgram", "mod":` → `sgModSettingsController` (рядом с существующим `case "settings":`) |
 | `Swiftgram/SGSimpleSettings/Sources/SGPrivacySettings.swift` | Новые настройки `localNotifications` и `backgroundKeepAlive` (обе включены по умолчанию) |
@@ -18,11 +18,17 @@
 | `submodules/TelegramUI/Sources/AppDelegate.swift` | текст ошибки хранилища `Niggagram ...` → `tearsgram ...` |
 | `mod-tools/brand-ipa.py` | `BUNDLE_ID = "com.tearsgram.app"`, `APP_NAME = "tearsgram"` |
 | `mod-tools/prepare-mod-icon.py` | источник иконки — `branding/AppIcon-1024.png` вместо `ModPrivacy.imageset/icon.jpg` |
-| `Swiftgram/SGSettingsUI/Sources/SGModIconsController.swift` | Полная замена. Список иконок строится по фактически упакованным `CFBundleAlternateIcons` (без жёсткого `1 ... 3`), у «Стандартной» превью берётся из `NGCustom0-60@3x.png`, устаревший выбор сбрасывается на дефолт |
+| `Swiftgram/SGSettingsUI/Sources/SGModIconsController.swift` | Удалён. Отдельный экран выбора иконок больше не нужен: «Иконка приложения» открывает штатный телеграмовский выбор темы/иконки |
 | `Swiftgram/SGAppBadgeAssets/.../TearsgramAppBadge.imageset/` | новый ассет значка (93×22 pt, @1x/@2x/@3x), без рамки |
 | `Swiftgram/SGAppBadgeAssets/.../TearsgramTwilightBadge.imageset/`, `.../TearsgramTrollfaceBadge.imageset/` | фото-бейджи из `branding/twilight.png` и `branding/trollface.png`: картинка в пилюле, без текста и без окантовки |
-| `mod-tools/app-icons/NGCustom{1,2}-*.png` | альтернативные иконки (120/180/76/152/167 px, RGB без альфы): `NGCustom1` из `branding/logo.png`, `NGCustom2` из `branding/hubert.png`; третьей иконки нет |
-| `mod-tools/app-icons/NGCustom0-60@3x.png` | превью главной иконки для списка выбора; `brand-ipa.py` кладёт его в корень `.app` |
+| `Telegram/Telegram-iOS/Concept{White,Default,Purple}.alticon/` | ровно три альтернативные иконки (120/180 px, @2x/@3x) из `branding/Concept*.png`; `Telegram/BUILD` перечисляет только их |
+| `submodules/TelegramUI/Sources/AppDelegate.swift` | `getAvailableAlternateIcons` возвращает ровно три Concept-иконки, дефолт — `ConceptDefault` |
+| `submodules/SettingsUI/Sources/Themes/ThemeSettingsAppIconItem.swift` | подписи `Concept White` / `Concept Default` / `Concept Purple` в штатном выборе иконок |
+| `branding/AppIcon-1024.png` | главная иконка приложения, сгенерирована из `ConceptDefault@3x.png` (`tools/make_branding.py`); туда же пишется устаревший `Swiftgram.png` |
+| `Swiftgram/SGSimpleSettings/Sources/SGBadges.swift` | новый файл. Реестр бейджей аккаунтов `SGCustomBadges`: общий список загружается из `branding/badges.json` репозитория (raw.githubusercontent, кеш 10 минут), локальные бейджи хранятся в `UserDefaults` и перекрывают общие; экспорт в JSON |
+| `Swiftgram/SGSettingsUI/Sources/SGBadgesController.swift` | новый файл. Экран «Бейджи аккаунтов»: выбор аккаунта, текст и цвет бейджа, список, копирование общего JSON, ссылка на файл в GitHub |
+| `submodules/TelegramUI/.../PeerInfoScreen/Sources/PeerInfoHeaderNode.swift` | пилюля `PeerInfoSubtitleBadgeView` рядом с ником в шапке профиля: обновление в `update(...)`, раскладка после credibility-иконки |
+| `branding/badges.json` | общий список бейджей `{"badges": []}`; именно его читают все клиенты tearsgram |
 | `.github/workflows/build-tearsgram.yml` | новый workflow: имя, артефакт `tearsgram-IPA-<n>`, файл `tearsgram-resign-required.ipa` |
 
 ## Что НЕ меняется
@@ -66,13 +72,16 @@ runtime-рендерер используют ровно этот размер. 
 
 | Строка в настройках | Регистрация | Источник |
 | --- | --- | --- |
-| `Стандартная` | основной `Assets.car` (Icon Composer `ModIcon.png`) | `branding/shit.png` |
-| `Иконка 1` | `CFBundleAlternateIcons["NGCustom1"]` | `branding/logo.png` |
-| `Иконка 2` | `CFBundleAlternateIcons["NGCustom2"]` | `branding/hubert.png` |
+| `Стандартная` | основной `Assets.car` | `branding/AppIcon-1024.png` (из `ConceptDefault@3x.png`) |
+| `Concept White` | `CFBundleAlternateIcons["ConceptWhite"]` | `Telegram/Telegram-iOS/ConceptWhite.alticon/` |
+| `Concept Default` | `CFBundleAlternateIcons["ConceptDefault"]` | `Telegram/Telegram-iOS/ConceptDefault.alticon/` |
+| `Concept Purple` | `CFBundleAlternateIcons["ConceptPurple"]` | `Telegram/Telegram-iOS/ConceptPurple.alticon/` |
 
-`mod-tools/brand-ipa.py` регистрирует ровно `NGCustom1` и `NGCustom2` и кладёт рядом
-`NGCustom0-60@3x.png` — превью главной иконки для списка. Экрана «Иконка 3» больше нет:
-строки строятся по фактическому содержимому `CFBundleAlternateIcons`.
+Ровно три альтернативные иконки; выбор — штатный телеграмовский экран темы/иконки
+(`themeSettingsController(context:focusOnItemTag: .icon)`), отдельный `SGModIconsController`
+удалён, инъекция `NGCustom*` из `brand-ipa.py` убрана. `ConceptDefault` помечена
+`isDefault: true` и совпадает с главной иконкой, поэтому после переподписи в Sideloadly
+выбранная иконка не «слетает».
 
 ## Уведомления: почему пуша нет и что вместо него
 
@@ -166,6 +175,10 @@ bundle id нельзя. Итог: `registerForRemoteNotifications()` не даё
 Тот же флаг проверяется в `markMessageContentAsConsumedRemotely`: если одноразовое медиа
 израсходовано на другом устройстве, локальная копия не превращается в заглушку.
 
+Ветка сохранения охватывает любое входящее секретное медиа с `autoclearAttribute`, поэтому
+одноразовые фото и видео с таймером (5 секунд, 30 секунд и т.д.) тоже сохраняются: после
+просмотра сообщение становится обычным вложением, а не удаляется по таймеру.
+
 Ограничения: работает для входящих сообщений в облачных чатах; секретные чаты не
 затрагиваются, потому что там сообщение удаляется целиком. Если сервер уже удалил файл,
 а приложение потеряло локальный кеш (переустановка, очистка данных), восстановить медиа
@@ -193,3 +206,49 @@ bundle id нельзя. Итог: `registerForRemoteNotifications()` не даё
 Пересылка уходит на сервер: если канал включает запрет пересылки на своей стороне (а не
 только просит клиентов его соблюдать), сервер может ответить ошибкой. В этом случае
 помогает «сохранить и отправить заново» — это уже обычная отправка файла.
+
+## Скриншоты и запись экрана
+
+`Настройки → Swiftgram → tearsgram → Приватность` → `Скриншоты и запись экрана`
+(`sg.mod.allowProtectedScreenshots`, по умолчанию включено).
+
+В защищённых чатах (`noforwards`, `copyProtectionEnabled`) Telegram затемняет картинку
+при скриншоте и записи экрана: `setLayerDisableScreenshots` вешает на слой
+`UITextField`, чей содержимый не попадает в снимок. Переключатель отключает это на трёх
+уровнях:
+
+- `submodules/UIKitRuntimeUtils/Source/UIKitRuntimeUtils/UIKitUtils.m` — ранний выход из
+  `setLayerDisableScreenshots`, если ключ `sg.mod.allowProtectedScreenshots` не выставлен
+  в `false` (читается прямо из `NSUserDefaults`, чтобы работать до инициализации Swift-
+  настроек);
+- `SecretMediaPreviewController.swift` и `GalleryController.swift` — слой не защищается,
+  поэтому одноразовые и защищённые медиа можно снимать в галерее;
+- `ChatController.swift` — не отправляется сервисное сообщение о скриншоте
+  (`addSecretChatMessageScreenshot`), собеседник не получает уведомление.
+
+Ограничение: в секретных чатах iOS сама запрещает снимки на уровне системы — это не
+обходится клиентским кодом.
+
+## Бейджи аккаунтов
+
+`Настройки → Swiftgram → tearsgram → Оформление` → `Бейджи аккаунтов`.
+
+Бейдж — цветная пилюля с текстом рядом с ником в шапке профиля (вдохновлено iogram, но
+без их сервера `api.exteragram.app`):
+
+- `Swiftgram/SGSimpleSettings/Sources/SGBadges.swift` — реестр `SGCustomBadges`. Общий
+  список читается из `branding/badges.json` этого репозитория
+  (`raw.githubusercontent.com/kaiselfish/tearsgram/master/...`, обновление не чаще раза
+  в 10 минут или принудительно), локальные бейджи хранятся в `UserDefaults`
+  (`sg.mod.customBadges.local`) и перекрывают общие с тем же id;
+- `SGBadgesController.swift` — экран выдачи: выбор аккаунта через штатный
+  `makePeerSelectionController`, текст (до 16 символов) и цвет из шести готовых;
+  «Скопировать JSON» выгружает весь список в буфер;
+- `PeerInfoHeaderNode.swift` — пилюля `PeerInfoSubtitleBadgeView` рисуется в шапке
+  профиля после credibility-иконки, в обычном и развёрнутом состояниях.
+
+Чтобы бейдж увидели все пользователи tearsgram, его нужно опубликовать в
+`branding/badges.json` в репозитории (приложение не может писать в GitHub само):
+скопировать JSON на экране бейджей и заменить содержимое файла. Формат:
+`{"badges":[{"id":123456789,"text":"MOD","color":"#34C759"}]}`, где `id` — числовой
+id аккаунта (peer id без префикса), `color` — `#RRGGBB` или `#AARRGGBB`.

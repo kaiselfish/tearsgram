@@ -6,7 +6,6 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = (
     "submodules/SettingsUI/Sources/Themes/ThemeSettingsController.swift",
-    "Swiftgram/SGSettingsUI/Sources/SGModIconsController.swift",
     "Swiftgram/SGSettingsUI/Sources/SGModSettingsController.swift",
 )
 

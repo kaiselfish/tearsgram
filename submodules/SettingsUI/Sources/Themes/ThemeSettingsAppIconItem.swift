@@ -383,6 +383,15 @@ class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
                             var name = "Icon"
                             var bordered = true
                             switch icon.name {
+                                case "ConceptDefault":
+                                    name = item.strings.Appearance_AppIconDefault
+                                    bordered = false
+                                case "ConceptWhite":
+                                    name = "White"
+                                    bordered = false
+                                case "ConceptPurple":
+                                    name = "Purple"
+                                    bordered = false
                                 case "SGDefault":
                                     name = item.strings.Appearance_AppIconDefault
                                     bordered = false

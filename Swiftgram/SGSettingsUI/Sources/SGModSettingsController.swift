@@ -8,6 +8,7 @@ import AccountContext
 import SGItemListUI
 import SGSimpleSettings
 import SGProUI
+import SettingsUI
 import UserNotifications
 
 private enum SGModSection: Int32, SGItemListSection {
@@ -25,6 +26,7 @@ private enum SGModToggle: Hashable {
     case localNotifications, backgroundKeepAlive
     case keepViewOnce
     case ignoreCopyProtection
+    case allowProtectedScreenshots
 }
 
 private enum SGModLink: Hashable {
@@ -32,6 +34,7 @@ private enum SGModLink: Hashable {
     case pseudoPro
     case icons
     case appBadge
+    case badges
 }
 
 private typealias SGModEntry = SGItemListUIEntry<SGModSection, SGModToggle, String, String, SGModLink, String>
@@ -86,6 +89,8 @@ public func sgModSettingsController(context: AccountContext) -> ViewController {
             SGPrivacySettings.keepViewOnceMedia = value
         case .ignoreCopyProtection:
             SGPrivacySettings.ignoreCopyProtection = value
+        case .allowProtectedScreenshots:
+            SGPrivacySettings.allowProtectedScreenshots = value
         }
         changed.set(true)
     }, setOneFromManyValue: { setting in
@@ -139,11 +144,13 @@ public func sgModSettingsController(context: AccountContext) -> ViewController {
             guard SGPrivacySettings.swiftpseudoPro else { return }
             pushImpl?(context.sharedContext.makeSGProController(context: context))
         case .icons:
-            pushImpl?(sgModIconsController(context: context))
+            pushImpl?(themeSettingsController(context: context, focusOnItemTag: .icon))
         case .appBadge:
             if #available(iOS 14.0, *) {
                 pushImpl?(sgAppBadgeSettingsController(context: context))
             }
+        case .badges:
+            pushImpl?(sgBadgesController(context: context))
         }
     }, action: { action in
         if action == "testNotification" {
@@ -183,6 +190,7 @@ public func sgModSettingsController(context: AccountContext) -> ViewController {
         if #available(iOS 14.0, *) {
             entries.append(.disclosure(id: counter.count, section: .appearance, link: .appBadge, text: ru ? "Значок приложения" : "App badge"))
         }
+        entries.append(.disclosure(id: counter.count, section: .appearance, link: .badges, text: ru ? "Бейджи аккаунтов" : "Account badges"))
         entries.append(.header(id: counter.count, section: .pseudoPro, text: "Swiftpseudo-Pro", badge: nil))
         entries.append(.toggle(id: counter.count, section: .pseudoPro, settingName: .pseudoPro, value: SGPrivacySettings.swiftpseudoPro, text: "Swiftpseudo-Pro", enabled: true))
         if SGPrivacySettings.swiftpseudoPro {
@@ -202,6 +210,8 @@ public func sgModSettingsController(context: AccountContext) -> ViewController {
         entries.append(.toggle(id: counter.count, section: .privacy, settingName: .interactions, value: SGPrivacySettings.ghostHideInteractions, text: ru ? "Скрывать выбор стикеров и другие индикаторы" : "Hide sticker and interaction indicators", enabled: true))
         entries.append(.toggle(id: counter.count, section: .privacy, settingName: .ignoreCopyProtection, value: SGPrivacySettings.ignoreCopyProtection, text: ru ? "Сохранять и пересылать защищённые медиа" : "Save and forward protected media", enabled: true))
         entries.append(.notice(id: counter.count, section: .privacy, text: ru ? "Игнорирует запрет копирования, который автор чата или канала включил для своих сообщений: медиа из таких чатов можно открывать, сохранять в галерею и пересылать. Сохранение выполняется на устройстве и работает всегда. Пересылка зависит ещё и от сервера: если канал запрещает пересылку на своей стороне, сервер может отклонить её." : "Ignores the copy ban that a chat or channel owner sets for their messages: media from such chats can be opened, saved to the photo library and forwarded. Saving happens on the device and always works. Forwarding also depends on the server: if the channel enforces the ban on its side, the server may reject it."))
+        entries.append(.toggle(id: counter.count, section: .privacy, settingName: .allowProtectedScreenshots, value: SGPrivacySettings.allowProtectedScreenshots, text: ru ? "Скриншоты и запись экрана" : "Screenshots and screen recording", enabled: true))
+        entries.append(.notice(id: counter.count, section: .privacy, text: ru ? "Убирает чёрный экран при скриншотах и записи экрана в чатах с защитой контента и в одноразовых сообщениях. Клиент также не отправляет служебное сообщение о скриншоте. После выключения защиты может понадобиться перезапуск приложения." : "Removes the black screen when taking screenshots or recording the screen in copy-protected chats and one-time messages. The client also stops posting the screenshot service message. Turning protection back on may require an app restart."))
 
         entries.append(.notice(id: counter.count, section: .privacy, text: ru ? "Выберите скрываемые индикаторы. Главный переключатель сохраняет этот выбор. Отправленное сообщение или файл остаётся видимым получателю; уже отправленные отметки отменить нельзя." : "Choose which activity indicators to hide. The master switch preserves your selections. Sent messages and files remain visible to the recipient; already sent receipts cannot be undone."))
         entries.append(.toggle(id: counter.count, section: .deleted, settingName: .deleted, value: SGPrivacySettings.keepDeletedMessages, text: ru ? "Удалённые сообщения" : "Deleted messages", enabled: true))

@@ -199,4 +199,12 @@ public enum SGPrivacySettings {
         get { preference("sg.mod.ignoreCopyProtection", defaultValue: true) }
         set { set(newValue, for: "sg.mod.ignoreCopyProtection") }
     }
+
+    /// Allows screenshots and screen recording in copy-protected chats and of
+    /// one-time media. Protected layers are not blanked and the client does not
+    /// post the "screenshot taken" service message.
+    public static var allowProtectedScreenshots: Bool {
+        get { preference("sg.mod.allowProtectedScreenshots", defaultValue: true) }
+        set { set(newValue, for: "sg.mod.allowProtectedScreenshots") }
+    }
 }

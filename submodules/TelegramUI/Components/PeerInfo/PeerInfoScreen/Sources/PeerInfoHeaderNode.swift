@@ -154,6 +154,10 @@ final class PeerInfoHeaderNode: ASDisplayNode {
     var subtitleBackgroundButton: HighlightTrackingButtonNode?
     var subtitleArrowNode: ASImageNode?
     var subtitleBadgeView: PeerInfoSubtitleBadgeView?
+    var titleCustomBadgeView: PeerInfoSubtitleBadgeView?
+    var titleExpandedCustomBadgeView: PeerInfoSubtitleBadgeView?
+    var customBadgeSize: CGSize?
+    var customBadgeExpandedSize: CGSize?
     let panelSubtitleNode: MultiScaleTextNode
     let usernameNodeContainer: ASDisplayNode
     let usernameNodeRawContainer: ASDisplayNode
@@ -324,6 +328,14 @@ final class PeerInfoHeaderNode: ASDisplayNode {
         
         self.titleExpandedStatusIconView = ComponentHostView<Empty>()
         self.titleNode.stateNode(forKey: TitleNodeStateExpanded)?.view.addSubview(self.titleExpandedStatusIconView)
+        
+        self.titleCustomBadgeView = PeerInfoSubtitleBadgeView(action: {})
+        self.titleCustomBadgeView?.isHidden = true
+        self.titleNode.stateNode(forKey: TitleNodeStateRegular)?.view.addSubview(self.titleCustomBadgeView!)
+        
+        self.titleExpandedCustomBadgeView = PeerInfoSubtitleBadgeView(action: {})
+        self.titleExpandedCustomBadgeView?.isHidden = true
+        self.titleNode.stateNode(forKey: TitleNodeStateExpanded)?.view.addSubview(self.titleExpandedCustomBadgeView!)
         
         self.subtitleNodeContainer = ASDisplayNode()
         self.subtitleNodeRawContainer = ASDisplayNode()
@@ -1238,6 +1250,30 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             self.titleExpandedVerifiedIconSize = expandedIconSize
         }
         
+        // --- tearsgram custom badge ---
+        do {
+            var customBadge: SGBadge?
+            if let peer, !self.isSettings {
+                customBadge = SGCustomBadges.shared.badge(for: peer.id.id._internalGetInt64Value())
+            }
+            if let customBadge, let titleCustomBadgeView = self.titleCustomBadgeView,
+               let titleExpandedCustomBadgeView = self.titleExpandedCustomBadgeView {
+                let color = customBadge.colorValue
+                let foregroundColor = customBadge.foregroundColor
+                let size = titleCustomBadgeView.update(title: customBadge.text, fillColor: color, foregroundColor: foregroundColor)
+                let expandedSize = titleExpandedCustomBadgeView.update(title: customBadge.text, fillColor: color, foregroundColor: foregroundColor)
+                titleCustomBadgeView.isHidden = false
+                titleExpandedCustomBadgeView.isHidden = false
+                self.customBadgeSize = size
+                self.customBadgeExpandedSize = expandedSize
+            } else {
+                self.titleCustomBadgeView?.isHidden = true
+                self.titleExpandedCustomBadgeView?.isHidden = true
+                self.customBadgeSize = nil
+                self.customBadgeExpandedSize = nil
+            }
+        }
+        
         self.expansionGlassTint = navigationContentsCanBeExpanded ? nil : headerButtonBackgroundColor
         self.updateNavigationGlass?(navigationContentsCanBeExpanded ? .plain : .tinted(headerButtonBackgroundColor), navigationTransition)
         
@@ -1751,6 +1787,21 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             
             nextIconX += 4.0 + credibilityIconSize.width
             nextExpandedIconX += 4.0 + titleExpandedCredibilityIconSize.width
+        }
+        
+        // MARK: Swiftgram (Custom badges)
+        if let customBadgeSize = self.customBadgeSize, let customBadgeExpandedSize = self.customBadgeExpandedSize,
+           let titleCustomBadgeView = self.titleCustomBadgeView, let titleExpandedCustomBadgeView = self.titleExpandedCustomBadgeView, customBadgeSize.width > 0.0 {
+            titleHorizontalOffset -= (customBadgeSize.width + 4.0) / 2.0
+            
+            let leftOffset: CGFloat = nextIconX + 4.0
+            let leftExpandedOffset: CGFloat = nextExpandedIconX + 4.0
+            
+            transition.updateFrame(view: titleCustomBadgeView, frame: CGRect(origin: CGPoint(x: leftOffset, y: floor((titleSize.height - customBadgeSize.height) / 2.0)), size: customBadgeSize))
+            transition.updateFrame(view: titleExpandedCustomBadgeView, frame: CGRect(origin: CGPoint(x: leftExpandedOffset, y: floor((titleExpandedSize.height - customBadgeExpandedSize.height) / 2.0) + 1.0), size: customBadgeExpandedSize))
+            
+            nextIconX += 4.0 + customBadgeSize.width
+            nextExpandedIconX += 4.0 + customBadgeExpandedSize.width
         }
                 
         if let verifiedIconSize = self.verifiedIconSize, let titleExpandedVerifiedIconSize = self.titleExpandedVerifiedIconSize, verifiedIconSize.width > 0.0 {

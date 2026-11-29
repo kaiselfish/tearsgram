@@ -21,9 +21,8 @@ struct AppBadge: Identifiable, Hashable {
 
 func getAvailableAppBadges() -> [AppBadge] {
     var appBadges: [AppBadge] = [
-        .init(displayName: "tearsgram", assetName: tearsgramAppBadgeAssetName),
-        .init(displayName: "Twilight", assetName: "TearsgramTwilightBadge"),
         .init(displayName: "Trollface", assetName: "TearsgramTrollfaceBadge"),
+        .init(displayName: "Twilight", assetName: "TearsgramTwilightBadge"),
         .init(displayName: "Swiftgram (Default)", assetName: "Components/AppBadge"),
         .init(displayName: "Sky", assetName: "SkyAppBadge"),
         .init(displayName: "Night", assetName: "NightAppBadge"),
@@ -77,7 +76,7 @@ struct AppBadgeSettingsView: View {
         self.context = context
 
         let savedAssetName = SGSimpleSettings.shared.customAppBadge
-        let normalizedAssetName = savedAssetName.isEmpty ? tearsgramAppBadgeAssetName : savedAssetName
+        let normalizedAssetName = (savedAssetName.isEmpty || savedAssetName == tearsgramAppBadgeAssetName) ? "TearsgramTrollfaceBadge" : savedAssetName
         if let badge = getAvailableAppBadges().first(where: { $0.assetName == normalizedAssetName }) {
             self._selectedBadge = State(initialValue: badge)
         } else {

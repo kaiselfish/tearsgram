@@ -297,6 +297,15 @@ NSObject * _Nullable makeColorMatrixFilter() {
 static const void *layerDisableScreenshotsKey = &layerDisableScreenshotsKey;
 
 void setLayerDisableScreenshots(CALayer * _Nonnull layer, bool disableScreenshots) {
+    // tearsgram: protected chats and one-time media can be captured when the
+    // user allows it. Read the raw defaults key: this module sits below the
+    // Swiftgram settings module in the build graph.
+    NSNumber *allowProtectedScreenshots = [[NSUserDefaults standardUserDefaults] objectForKey:@"sg.mod.allowProtectedScreenshots"];
+    if (allowProtectedScreenshots == nil || allowProtectedScreenshots.boolValue) {
+        [layer setAssociatedObject:@(false) forKey:layerDisableScreenshotsKey associationPolicy:NSObjectAssociationPolicyRetain];
+        return;
+    }
+
     static UITextField *textField = nil;
     static UIView *secureView = nil;
     static dispatch_once_t onceToken;

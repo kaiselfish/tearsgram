@@ -3,14 +3,14 @@
 
 Inputs / outputs
 ----------------
-branding/shit.png      -> branding/AppIcon-1024.png   primary Home Screen icon
-branding/logo.png      -> mod-tools/app-icons/NGCustom1-*   "Icon 1"
-branding/hubert.png    -> mod-tools/app-icons/NGCustom2-*   "Icon 2"
-branding/shit.png      -> mod-tools/app-icons/NGCustom0-60@3x.png  picker preview
+branding/ConceptDefault@3x.png -> branding/AppIcon-1024.png   primary Home Screen icon
+branding/ConceptDefault@3x.png -> .../AppIconLLC.appiconset/Swiftgram.png  legacy primary icon
 branding/twilight.png  -> .../TearsgramTwilightBadge.imageset
 branding/trollface.png -> .../TearsgramTrollfaceBadge.imageset
 
-There is no third alternate icon any more: NGCustom3-* is deleted on every run.
+The three Home Screen alternatives live in Telegram/Telegram-iOS/*.alticon and
+are packaged by Bazel. They are copied from branding/Concept*.png and are not
+generated here.
 
 The badges are drawn at 279 x 66 px (93 x 22 pt @3x) so they match the stock
 Swiftgram badge geometry and never overlap the compact Dynamic Island. They
@@ -30,15 +30,19 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 LOGO = ROOT / "branding" / "logo.png"
 SHIT = ROOT / "branding" / "shit.png"
-HUBERT = ROOT / "branding" / "hubert.png"
+CONCEPT_DEFAULT = ROOT / "branding" / "ConceptDefault@3x.png"
 APP_ICON = ROOT / "branding" / "AppIcon-1024.png"
-ICON_DIR = ROOT / "mod-tools" / "app-icons"
+LEGACY_APP_ICON = (
+    ROOT
+    / "Telegram"
+    / "Telegram-iOS"
+    / "DefaultAppIcon.xcassets"
+    / "AppIconLLC.appiconset"
+    / "Swiftgram.png"
+)
 ASSETS_DIR = ROOT / "Swiftgram" / "SGAppBadgeAssets" / "Images.xcassets"
 TWILIGHT_SOURCE = ROOT / "branding" / "twilight.png"
 TROLLFACE_SOURCE = ROOT / "branding" / "trollface.png"
-
-ICON_SIZES = (("60@2x", 120), ("60@3x", 180), ("76", 76), ("76@2x", 152), ("83.5@2x", 167))
-ICON_PREVIEW = ICON_DIR / "NGCustom0-60@3x.png"
 
 DEEP = (11, 79, 39)
 MID = (22, 144, 63)
@@ -173,20 +177,6 @@ def opaque(image: Image.Image) -> Image.Image:
     return image.convert("RGB")
 
 
-def save_icon_set(source: Image.Image, name: str) -> None:
-    artwork = opaque(source)
-    for suffix, dimension in ICON_SIZES:
-        save_png(artwork.resize((dimension, dimension), Image.LANCZOS), ICON_DIR / f"{name}-{suffix}.png")
-
-
-def remove_icon_set(name: str) -> None:
-    for suffix, _ in ICON_SIZES:
-        path = ICON_DIR / f"{name}-{suffix}.png"
-        if path.exists():
-            path.unlink()
-            print("  removed", path.relative_to(ROOT))
-
-
 def save_png(image: Image.Image, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path, "PNG", optimize=True)
@@ -303,27 +293,22 @@ def save_badge_imageset(image: Image.Image, name: str) -> None:
 
 
 def main() -> int:
-    primary = SHIT if SHIT.exists() else LOGO
+    if CONCEPT_DEFAULT.exists():
+        primary = CONCEPT_DEFAULT
+    elif SHIT.exists():
+        primary = SHIT
+    else:
+        primary = LOGO
     if not primary.exists():
-        print("branding/shit.png and branding/logo.png are missing, writing the default tearsgram wordmark")
+        print("branding/ConceptDefault@3x.png and branding/logo.png are missing, writing the default tearsgram wordmark")
         LOGO.parent.mkdir(parents=True, exist_ok=True)
         default_logo().save(LOGO, "PNG", optimize=True)
         primary = LOGO
 
     icon = build_icon(Image.open(primary).convert("RGB"))
     save_png(icon, APP_ICON)
-    save_png(icon.resize((180, 180), Image.LANCZOS), ICON_PREVIEW)
-
-    variants = (
-        ("NGCustom1", LOGO),
-        ("NGCustom2", HUBERT),
-    )
-    for name, source in variants:
-        if source.exists():
-            save_icon_set(build_icon(Image.open(source).convert("RGB")), name)
-        else:
-            print(f"  {source.relative_to(ROOT)} not found, skipping {name}")
-    remove_icon_set("NGCustom3")
+    if LEGACY_APP_ICON.parent.exists():
+        save_png(icon, LEGACY_APP_ICON)
 
     badge = build_badge()
     save_badge_imageset(badge, "TearsgramAppBadge")

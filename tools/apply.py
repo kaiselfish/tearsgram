@@ -136,13 +136,25 @@ OLD_INIT = '''        let savedBadge = SGSimpleSettings.shared.customAppBadge
         }
 '''
 
-NEW_INIT = '''        // Empty value (fresh install) means the tearsgram badge. Any saved
+NEW_INIT_V1 = '''        // Empty value (fresh install) means the tearsgram badge. Any saved
         // stock asset name, including "Components/AppBadge", wins over it.
         let savedBadge = SGSimpleSettings.shared.customAppBadge
         if !savedBadge.isEmpty, savedBadge != "TearsgramAppBadge", let image = UIImage(bundleImageName: savedBadge) {
             self.badgeView.image = image
         } else {
             self.badgeView.image = UIImage(bundleImageName: "TearsgramAppBadge") ?? tearsgramAppBadgeImage()
+        }
+'''
+
+NEW_INIT = '''        // Empty value (fresh install) means the Trollface badge. The old
+        // "tearsgram" text badge is migrated to Trollface as well. Any other
+        // saved stock asset name, including "Components/AppBadge", wins.
+        let savedBadge = SGSimpleSettings.shared.customAppBadge
+        let normalizedBadge = (savedBadge.isEmpty || savedBadge == "TearsgramAppBadge") ? "TearsgramTrollfaceBadge" : savedBadge
+        if let image = UIImage(bundleImageName: normalizedBadge) {
+            self.badgeView.image = image
+        } else {
+            self.badgeView.image = UIImage(bundleImageName: "TearsgramTrollfaceBadge") ?? tearsgramAppBadgeImage()
         }
 '''
 
@@ -163,6 +175,8 @@ def patch_window_content(repo: Path) -> bool:
 
     if OLD_INIT in text:
         text = text.replace(OLD_INIT, NEW_INIT, 1)
+    elif NEW_INIT_V1 in text:
+        text = text.replace(NEW_INIT_V1, NEW_INIT, 1)
     elif NEW_INIT not in text:
         raise PatchError(f"{path}: Window1.init badge block not recognised")
 
@@ -194,17 +208,26 @@ def patch_mod_settings(repo: Path) -> bool:
 
     text = replace_once(
         text,
+        "import SGProUI\nimport UserNotifications",
+        "import SGProUI\nimport SettingsUI\nimport UserNotifications",
+        path,
+        "SettingsUI import",
+        marker="import SettingsUI",
+    )
+
+    text = replace_once(
+        text,
         "private enum SGModLink: Hashable {\n    case archive\n    case pseudoPro\n    case icons\n}",
         "private enum SGModLink: Hashable {\n    case archive\n    case pseudoPro\n    case icons\n    case appBadge\n}",
         path,
         "SGModLink.appBadge",
-        marker="case appBadge\n}",
+        marker="case appBadge\n",
     )
 
     text = replace_once(
         text,
         '        case .icons:\n            pushImpl?(sgModIconsController(context: context))',
-        '        case .icons:\n            pushImpl?(sgModIconsController(context: context))\n'
+        '        case .icons:\n            pushImpl?(themeSettingsController(context: context, focusOnItemTag: .icon))\n'
         '        case .appBadge:\n'
         '            if #available(iOS 14.0, *) {\n'
         '                pushImpl?(sgAppBadgeSettingsController(context: context))\n'
@@ -413,7 +436,7 @@ KEEP_ONCE_EXPIRY_OLD = """                        } else {
                             transaction.updateMessage(message.id, update: { currentMessage in
                                 var storeForwardInfo: StoreMessageForwardInfo?"""
 
-KEEP_ONCE_EXPIRY_NEW = """                        } else if sgKeepViewOnceMediaEnabled(), message.flags.contains(.Incoming), message.containsSecretMedia, let autoclear = message.autoclearAttribute, autoclear.timeout == viewOnceTimeout {
+KEEP_ONCE_EXPIRY_NEW = """                        } else if sgKeepViewOnceMediaEnabled(), message.flags.contains(.Incoming), message.containsSecretMedia, message.autoclearAttribute != nil {
                             // tearsgram: a one-time photo or video has just been
                             // viewed. Drop the one-time attributes and keep the
                             // media, so the message turns into an ordinary
@@ -546,6 +569,14 @@ COPY_PROTECTION_SETTINGS_NEW = """    public static var keepViewOnceMedia: Bool 
         get { preference("sg.mod.ignoreCopyProtection", defaultValue: true) }
         set { set(newValue, for: "sg.mod.ignoreCopyProtection") }
     }
+
+    /// Allows screenshots and screen recording in copy-protected chats and of
+    /// one-time media. Protected layers are not blanked and the client does not
+    /// post the "screenshot taken" service message.
+    public static var allowProtectedScreenshots: Bool {
+        get { preference("sg.mod.allowProtectedScreenshots", defaultValue: true) }
+        set { set(newValue, for: "sg.mod.allowProtectedScreenshots") }
+    }
 }"""
 
 KEEP_ONCE_REMOTE_OLD = """                    if message.id.peerId.namespace == Namespaces.Peer.SecretChat {
@@ -555,7 +586,7 @@ KEEP_ONCE_REMOTE_OLD = """                    if message.id.peerId.namespace == 
 
 KEEP_ONCE_REMOTE_NEW = """                    if message.id.peerId.namespace == Namespaces.Peer.SecretChat {
                     } else {
-                        let keepViewOnce = sgKeepViewOnceMediaEnabled() && attribute.timeout == viewOnceTimeout
+                        let keepViewOnce = sgKeepViewOnceMediaEnabled()
                         for i in 0 ..< updatedMedia.count {
                             if !keepViewOnce, attribute.timeout == viewOnceTimeout || timestamp >= autoremoveExpiryTimestamp(countdownBeginTime: countdownBeginTime, timeout: attribute.timeout) {"""
 
@@ -983,7 +1014,7 @@ def patch_copy_protection(repo: Path) -> bool:
         "    case keepViewOnce\n    case ignoreCopyProtection\n}",
         path,
         "SGModToggle.ignoreCopyProtection",
-        marker="case ignoreCopyProtection\n}",
+        marker="case ignoreCopyProtection\n",
     )
     text = replace_once(
         text,
@@ -1016,6 +1047,15 @@ def patch_copy_protection(repo: Path) -> bool:
         "such chats can be opened, saved to the photo library and forwarded. Saving happens on the device and always "
         "works. Forwarding also depends on the server: if the channel enforces the ban on its side, the server may "
         'reject it."))\n'
+        '        entries.append(.toggle(id: counter.count, section: .privacy, settingName: .allowProtectedScreenshots, '
+        'value: SGPrivacySettings.allowProtectedScreenshots, text: ru ? "Скриншоты и запись экрана" '
+        ': "Screenshots and screen recording", enabled: true))\n'
+        '        entries.append(.notice(id: counter.count, section: .privacy, text: ru ? '
+        '"Убирает чёрный экран при скриншотах и записи экрана в чатах с защитой контента и в одноразовых '
+        'сообщениях. Клиент также не отправляет служебное сообщение о скриншоте. После выключения защиты может '
+        'понадобиться перезапуск приложения." : "Removes the black screen when taking screenshots or recording the '
+        'screen in copy-protected chats and one-time messages. The client also stops posting the screenshot service '
+        'message. Turning protection back on may require an app restart."))\n'
     )
     text = replace_once(
         text,
@@ -1024,6 +1064,30 @@ def patch_copy_protection(repo: Path) -> bool:
         path,
         "ignore copy protection row",
         marker="settingName: .ignoreCopyProtection",
+    )
+    # A tree that already had the copy-protection row needs the screenshot row
+    # appended separately.
+    ignore_notice = privacy_rows.splitlines()[2]
+    screenshot_rows = (
+        ignore_notice
+        + "\n"
+        '        entries.append(.toggle(id: counter.count, section: .privacy, settingName: .allowProtectedScreenshots, '
+        'value: SGPrivacySettings.allowProtectedScreenshots, text: ru ? "Скриншоты и запись экрана" '
+        ': "Screenshots and screen recording", enabled: true))\n'
+        '        entries.append(.notice(id: counter.count, section: .privacy, text: ru ? '
+        '"Убирает чёрный экран при скриншотах и записи экрана в чатах с защитой контента и в одноразовых '
+        'сообщениях. Клиент также не отправляет служебное сообщение о скриншоте. После выключения защиты может '
+        'понадобиться перезапуск приложения." : "Removes the black screen when taking screenshots or recording the '
+        'screen in copy-protected chats and one-time messages. The client also stops posting the screenshot service '
+        'message. Turning protection back on may require an app restart."))\n'
+    )
+    text = replace_once(
+        text,
+        ignore_notice + "\n",
+        screenshot_rows,
+        path,
+        "protected screenshots row",
+        marker="settingName: .allowProtectedScreenshots",
     )
     if text != original:
         write(path, text)
@@ -1148,6 +1212,219 @@ def patch_copy_protection(repo: Path) -> bool:
         raise PatchError(f"{path}: gallery view anchor not found")
     if text != original:
         write(path, text)
+        changed = True
+
+    # Allow screenshots and screen recording of protected content: the secure
+    # text-field trick is skipped and the "screenshot taken" service message is
+    # not posted. The setting is read from raw defaults inside UIKitUtils,
+    # which sits below the Swiftgram settings module.
+    path = repo / "submodules/UIKitRuntimeUtils/Source/UIKitRuntimeUtils/UIKitUtils.m"
+    text = read(path)
+    original = text
+    text = replace_once(
+        text,
+        "void setLayerDisableScreenshots(CALayer * _Nonnull layer, bool disableScreenshots) {\n    static UITextField *textField = nil;",
+        "void setLayerDisableScreenshots(CALayer * _Nonnull layer, bool disableScreenshots) {\n"
+        "    // tearsgram: protected chats and one-time media can be captured when the\n"
+        "    // user allows it. Read the raw defaults key: this module sits below the\n"
+        "    // Swiftgram settings module in the build graph.\n"
+        "    NSNumber *allowProtectedScreenshots = [[NSUserDefaults standardUserDefaults] objectForKey:@\"sg.mod.allowProtectedScreenshots\"];\n"
+        "    if (allowProtectedScreenshots == nil || allowProtectedScreenshots.boolValue) {\n"
+        "        [layer setAssociatedObject:@(false) forKey:layerDisableScreenshotsKey associationPolicy:NSObjectAssociationPolicyRetain];\n"
+        "        return;\n"
+        "    }\n"
+        "\n"
+        "    static UITextField *textField = nil;",
+        path,
+        "protected screenshot layer",
+        marker="sg.mod.allowProtectedScreenshots",
+    )
+    if text != original:
+        write(path, text)
+        changed = True
+
+    path = repo / "submodules/GalleryUI/Sources/SecretMediaPreviewController.swift"
+    text = read(path)
+    original = text
+    if "import SGSimpleSettings" not in text:
+        require("import ScreenCaptureDetection\n" in text, f"{path}: import anchor not found")
+        text = text.replace(
+            "import ScreenCaptureDetection\n",
+            "import ScreenCaptureDetection\nimport SGSimpleSettings\n",
+            1,
+        )
+    text = replace_once(
+        text,
+        "                if let strongSelf = self, strongSelf.traceVisibility() {\n"
+        "                    if strongSelf.messageId.peerId.namespace == Namespaces.Peer.CloudUser {",
+        "                if let strongSelf = self, strongSelf.traceVisibility() {\n"
+        "                    if SGPrivacySettings.allowProtectedScreenshots {\n"
+        "                        return\n"
+        "                    }\n"
+        "                    if strongSelf.messageId.peerId.namespace == Namespaces.Peer.CloudUser {",
+        path,
+        "suppress one-time screenshot message",
+        marker="SGPrivacySettings.allowProtectedScreenshots",
+    )
+    if text != original:
+        write(path, text)
+        changed = True
+
+    path = repo / "submodules/GalleryUI/Sources/GalleryController.swift"
+    text = read(path)
+    original = text
+    text = replace_once(
+        text,
+        "                    if let strongSelf = self, strongSelf.traceVisibility() {\n"
+        "                        let _ = strongSelf.context.engine.messages.addSecretChatMessageScreenshot(peerId: id.peerId).start()\n"
+        "                    }",
+        "                    if let strongSelf = self, strongSelf.traceVisibility(), !SGPrivacySettings.allowProtectedScreenshots {\n"
+        "                        let _ = strongSelf.context.engine.messages.addSecretChatMessageScreenshot(peerId: id.peerId).start()\n"
+        "                    }",
+        path,
+        "suppress secret chat screenshot message",
+        marker="!SGPrivacySettings.allowProtectedScreenshots",
+    )
+    if text != original:
+        write(path, text)
+        changed = True
+
+    path = repo / "submodules/TelegramUI/Sources/ChatController.swift"
+    text = read(path)
+    original = text
+    text = replace_once(
+        text,
+        "                    if let strongSelf = self, strongSelf.isApplicationInForegroundValue, strongSelf.traceVisibility() {\n"
+        "                        let _ = strongSelf.context.engine.messages.addSecretChatMessageScreenshot(peerId: peerId).startStandalone()\n"
+        "                        return true\n"
+        "                    } else {",
+        "                    if let strongSelf = self, strongSelf.isApplicationInForegroundValue, strongSelf.traceVisibility() {\n"
+        "                        if !SGPrivacySettings.allowProtectedScreenshots {\n"
+        "                            let _ = strongSelf.context.engine.messages.addSecretChatMessageScreenshot(peerId: peerId).startStandalone()\n"
+        "                        }\n"
+        "                        return true\n"
+        "                    } else {",
+        path,
+        "suppress chat screenshot message",
+        marker="if !SGPrivacySettings.allowProtectedScreenshots {\n                            let _ = strongSelf.context.engine.messages.addSecretChatMessageScreenshot",
+    )
+    if text != original:
+        write(path, text)
+        changed = True
+
+    return changed
+
+
+def patch_icons(repo: Path) -> bool:
+    changed = False
+
+    build_path = repo / "Telegram/BUILD"
+    text = read(build_path)
+    original = text
+    if "# MARK: tearsgram alternative icons" not in text:
+        old_build = '''# MARK: Swiftgram alternative icons
+alternate_icon_folders = [
+    "SGDefault",
+    "SGBlack",
+    "SGLegacy",
+    "SGInverted",
+    "SGWhite",
+    "SGNight",
+    "SGSky",
+    "SGTitanium",
+    "SGNeon",
+    "SGNeonBlue",
+    "SGGlass",
+    "SGSparkling",
+    "SGBeta",
+    "SGPro",
+    "SGGold",
+    "SGDucky",
+    "SGDay"
+]
+#'''
+        new_build = '''# MARK: tearsgram alternative icons
+alternate_icon_folders = [
+    "ConceptDefault",
+    "ConceptWhite",
+    "ConceptPurple"
+]
+#'''
+        text = replace_once(text, old_build, new_build, build_path, "alternate icon folders")
+    if text != original:
+        write(build_path, text)
+        changed = True
+
+    app_delegate_path = repo / "submodules/TelegramUI/Sources/AppDelegate.swift"
+    text = read(app_delegate_path)
+    original = text
+    if 'PresentationAppIcon(name: "ConceptDefault"' not in text:
+        start_marker = "        }, getAvailableAlternateIcons: {\n"
+        end_marker = "        }, getAlternateIconName: {\n"
+        start = text.find(start_marker)
+        end = text.find(end_marker, start + 1) if start != -1 else -1
+        if start == -1 or end == -1:
+            raise PatchError(f"{app_delegate_path}: getAvailableAlternateIcons block not found")
+        replacement = '''        }, getAvailableAlternateIcons: {
+            if #available(iOS 10.3, *) {
+                // MARK: tearsgram
+                // The primary icon is ConceptDefault (see prepare-mod-icon.py),
+                // so it is the default entry. Only these three icons are
+                // packaged into the IPA.
+                return [
+                    PresentationAppIcon(name: "ConceptDefault", imageName: "ConceptDefault", isDefault: true),
+                    PresentationAppIcon(name: "ConceptWhite", imageName: "ConceptWhite"),
+                    PresentationAppIcon(name: "ConceptPurple", imageName: "ConceptPurple")
+                ]
+            } else {
+                return []
+            }
+'''
+        text = text[:start] + replacement + text[end:]
+    if text != original:
+        write(app_delegate_path, text)
+        changed = True
+
+    theme_icon_path = repo / "submodules/SettingsUI/Sources/Themes/ThemeSettingsAppIconItem.swift"
+    text = read(theme_icon_path)
+    original = text
+    if 'case "ConceptDefault":' not in text:
+        text = replace_once(
+            text,
+            '                            switch icon.name {\n                                case "SGDefault":',
+            '                            switch icon.name {\n'
+            '                                case "ConceptDefault":\n'
+            '                                    name = item.strings.Appearance_AppIconDefault\n'
+            '                                    bordered = false\n'
+            '                                case "ConceptWhite":\n'
+            '                                    name = "White"\n'
+            '                                    bordered = false\n'
+            '                                case "ConceptPurple":\n'
+            '                                    name = "Purple"\n'
+            '                                    bordered = false\n'
+            '                                case "SGDefault":',
+            theme_icon_path,
+            "concept icon labels",
+        )
+    if text != original:
+        write(theme_icon_path, text)
+        changed = True
+
+    settings_build_path = repo / "Swiftgram/SGSettingsUI/BUILD"
+    text = read(settings_build_path)
+    original = text
+    if '"//submodules/SettingsUI:SettingsUI"' not in text:
+        text = replace_once(
+            text,
+            '        "//submodules/TelegramUIPreferences:TelegramUIPreferences",\n        "//submodules/ItemListUI:ItemListUI",',
+            '        "//submodules/TelegramUIPreferences:TelegramUIPreferences",\n'
+            '        "//submodules/SettingsUI:SettingsUI",\n'
+            '        "//submodules/ItemListUI:ItemListUI",',
+            settings_build_path,
+            "SettingsUI dependency",
+        )
+    if text != original:
+        write(settings_build_path, text)
         changed = True
 
     return changed
@@ -1329,7 +1606,7 @@ def verify(repo: Path) -> list[str]:
         text = read(settings)
         for token, expected in (
             ("import SGProUI", 1),
-            ("case appBadge\n}", 1),
+            ("case appBadge\n", 1),
             ("case .appBadge:", 1),
             ("link: .appBadge", 1),
             ("section: .notifications, settingName: .localNotifications", 1),
@@ -1340,14 +1617,35 @@ def verify(repo: Path) -> list[str]:
             ("case keepViewOnce", 1),
             ("case .keepViewOnce:", 1),
             ("section: .privacy, settingName: .ignoreCopyProtection", 1),
-            ("case ignoreCopyProtection\n}", 1),
+            ("case ignoreCopyProtection\n", 1),
             ("case .ignoreCopyProtection:", 1),
+            ("section: .privacy, settingName: .allowProtectedScreenshots", 1),
+            ("case allowProtectedScreenshots\n}", 1),
+            ("case .allowProtectedScreenshots:", 1),
+            ("case badges\n", 1),
+            ("case .badges:", 1),
+            ("link: .badges", 1),
+            ("sgBadgesController(context:", 1),
         ):
             actual = text.count(token)
             if actual != expected:
                 problems.append(f"SGModSettingsController.swift: {token!r} appears {actual} times, expected {expected}")
         if "sgAppBadgeSettingsController" not in text:
             problems.append("SGModSettingsController.swift: badge screen is not wired")
+
+    for relative in (
+        "Swiftgram/SGSimpleSettings/Sources/SGBadges.swift",
+        "Swiftgram/SGSettingsUI/Sources/SGBadgesController.swift",
+    ):
+        if not (repo / relative).is_file():
+            problems.append(f"missing {relative}")
+
+    header_node = repo / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift"
+    if header_node.is_file():
+        text = read(header_node)
+        for token in ("titleCustomBadgeView", "SGCustomBadges.shared.badge(for:"):
+            if token not in text:
+                problems.append(f"PeerInfoHeaderNode.swift: custom badge rendering ({token!r}) is missing")
 
     settings_build = repo / "Swiftgram/SGSettingsUI/BUILD"
     if settings_build.is_file() and read(settings_build).count("SGProUI:SGProUI") != 1:
@@ -1387,6 +1685,7 @@ def verify(repo: Path) -> list[str]:
         for token in (
             "func sgKeepViewOnceMediaEnabled()",
             "sgKeepViewOnceMediaEnabled(), message.flags.contains(.Incoming)",
+            "message.autoclearAttribute != nil",
             "updatedAttributes.removeAll(where: { $0 is ConsumableContentMessageAttribute })",
             "func sgRetainedStoreMessage(",
             "return .update(sgRetainedStoreMessage(currentMessage))",
@@ -1431,6 +1730,24 @@ def verify(repo: Path) -> list[str]:
     if gallery_ui.is_file() and read(gallery_ui).count("peerIsCopyProtected && !SGPrivacySettings.ignoreCopyProtection") != 2:
         problems.append("GalleryController.swift: peer copy protection does not honour the bypass")
 
+    uikit_utils = repo / "submodules/UIKitRuntimeUtils/Source/UIKitRuntimeUtils/UIKitUtils.m"
+    if uikit_utils.is_file() and "sg.mod.allowProtectedScreenshots" not in read(uikit_utils):
+        problems.append("UIKitUtils.m: protected screenshot layer bypass is missing")
+
+    secret_preview = repo / "submodules/GalleryUI/Sources/SecretMediaPreviewController.swift"
+    if secret_preview.is_file():
+        text = read(secret_preview)
+        for token in ("import SGSimpleSettings", "if SGPrivacySettings.allowProtectedScreenshots {"):
+            if token not in text:
+                problems.append(f"SecretMediaPreviewController.swift: {token} is missing")
+
+    if gallery_ui.is_file() and "!SGPrivacySettings.allowProtectedScreenshots" not in read(gallery_ui):
+        problems.append("GalleryController.swift: secret-chat screenshot message is not guarded")
+
+    chat_controller = repo / "submodules/TelegramUI/Sources/ChatController.swift"
+    if chat_controller.is_file() and "if !SGPrivacySettings.allowProtectedScreenshots {" not in read(chat_controller):
+        problems.append("ChatController.swift: secret-chat screenshot message is not guarded")
+
     consumed = repo / "submodules/TelegramCore/Sources/TelegramEngine/Messages/MarkMessageContentAsConsumedInteractively.swift"
     if consumed.is_file() and "let keepViewOnce = sgKeepViewOnceMediaEnabled()" not in read(consumed):
         problems.append("MarkMessageContentAsConsumedInteractively.swift: remote consumption is not guarded")
@@ -1445,6 +1762,7 @@ def verify(repo: Path) -> list[str]:
             ("sg.mod.quietHours", "public static var quietHours: String"),
             ("sg.mod.keepViewOnce", "public static var keepViewOnceMedia: Bool"),
             ("sg.mod.ignoreCopyProtection", "public static var ignoreCopyProtection: Bool"),
+            ("sg.mod.allowProtectedScreenshots", "public static var allowProtectedScreenshots: Bool"),
         ):
             if text.count(key) != 2:
                 problems.append(f"SGPrivacySettings.swift: {key!r} appears {text.count(key)} times, expected 2")
@@ -1479,41 +1797,54 @@ def verify(repo: Path) -> list[str]:
             if f"$(PRODUCT_BUNDLE_IDENTIFIER).{identifier}</string>" not in text:
                 problems.append(f"{relative}: $(PRODUCT_BUNDLE_IDENTIFIER).{identifier} is not a permitted background task")
 
-    icons = repo / "mod-tools/app-icons"
-    icon_suffixes = ("60@2x", "60@3x", "76", "76@2x", "83.5@2x")
-    for name in ("NGCustom1", "NGCustom2"):
-        for suffix in icon_suffixes:
-            file = icons / f"{name}-{suffix}.png"
+    concept_icons = ("ConceptDefault", "ConceptWhite", "ConceptPurple")
+    for name in concept_icons:
+        for suffix in ("2x", "3x"):
+            file = repo / f"Telegram/Telegram-iOS/{name}.alticon/{name}@{suffix}.png"
             if not file.is_file():
-                problems.append(f"missing icon {file.relative_to(repo)}; run python tools/make_branding.py")
-    if not (icons / "NGCustom0-60@3x.png").is_file():
-        problems.append("missing icon mod-tools/app-icons/NGCustom0-60@3x.png; run python tools/make_branding.py")
-    for suffix in icon_suffixes:
-        stale = icons / f"NGCustom3-{suffix}.png"
-        if stale.is_file():
-            problems.append(f"stale icon {stale.relative_to(repo)}; run python tools/make_branding.py")
+                problems.append(f"missing icon {file.relative_to(repo)}")
+
+    build_file = repo / "Telegram/BUILD"
+    if build_file.is_file():
+        text = read(build_file)
+        for name in concept_icons:
+            if f'"{name}"' not in text:
+                problems.append(f"Telegram/BUILD: {name} is not packaged as an alternate icon")
+        if '"SGDefault"' in text:
+            problems.append("Telegram/BUILD: the old Swiftgram alternate icon set is still packaged")
+
+    app_delegate = repo / "submodules/TelegramUI/Sources/AppDelegate.swift"
+    if app_delegate.is_file():
+        text = read(app_delegate)
+        for name in concept_icons:
+            if f'PresentationAppIcon(name: "{name}"' not in text:
+                problems.append(f"AppDelegate.swift: {name} is not offered by the icon picker")
+        if 'PresentationAppIcon(name: "SGDefault"' in text:
+            problems.append("AppDelegate.swift: the old Swiftgram icon picker is still active")
+
+    theme_icon = repo / "submodules/SettingsUI/Sources/Themes/ThemeSettingsAppIconItem.swift"
+    if theme_icon.is_file():
+        text = read(theme_icon)
+        for name in concept_icons:
+            if f'case "{name}"' not in text:
+                problems.append(f"ThemeSettingsAppIconItem.swift: {name} has no label")
 
     brand_ipa = repo / "mod-tools/brand-ipa.py"
     if brand_ipa.is_file():
         text = read(brand_ipa)
-        if "NGCustom3" in text:
-            problems.append("mod-tools/brand-ipa.py: NGCustom3 is still packaged")
-        if "DEFAULT_ICON_PREVIEW" not in text:
-            problems.append("mod-tools/brand-ipa.py: primary icon preview is not embedded")
+        if "NGCustom" in text or "CUSTOM_ICONS" in text:
+            problems.append("mod-tools/brand-ipa.py: the old custom icon injection is still present")
 
     mod_icons = repo / "Swiftgram/SGSettingsUI/Sources/SGModIconsController.swift"
     if mod_icons.is_file():
-        text = read(mod_icons)
-        if "NGCustom0-60@3x" not in text:
-            problems.append("SGModIconsController.swift: default icon preview is not wired")
-        if "for index in 1 ... 3 {" in text:
-            problems.append("SGModIconsController.swift: hard-coded 1 ... 3 icon loop is still present")
+        problems.append("SGModIconsController.swift: the separate icon picker must be removed")
 
     for relative in (
         "mod-tools/brand-ipa.py",
         "mod-tools/prepare-mod-icon.py",
         ".github/workflows/build-tearsgram.yml",
         "branding/AppIcon-1024.png",
+        "branding/badges.json",
     ):
         if not (repo / relative).is_file():
             problems.append(f"missing {relative}")
@@ -1549,6 +1880,7 @@ def main() -> int:
         quiet_hours_changed = patch_quiet_hours_ui(repo)
         view_once_changed = patch_view_once_media(repo)
         copy_protection_changed = patch_copy_protection(repo)
+        icons_changed = patch_icons(repo)
         local_notifications_changed = patch_local_notifications(repo)
         background_tasks_changed = patch_background_tasks(repo)
         renamed = brand_rename(repo)
@@ -1569,6 +1901,7 @@ def main() -> int:
     print("quiet hours rows patched:", quiet_hours_changed)
     print("one-time media retention patched:", view_once_changed)
     print("copy protection bypass patched:", copy_protection_changed)
+    print("app icons patched:", icons_changed)
     print("AppDelegate.swift local notifications patched:", local_notifications_changed)
     print("background task identifiers patched:", background_tasks_changed)
     print("files rebranded:", len(renamed))

@@ -1,8 +1,7 @@
-"""Verify alternate icon packaging without compiling or signing an app."""
+"""Verify that the IPA branding step leaves icon packaging to Bazel."""
 import importlib.util
 from pathlib import Path
 import plistlib
-import struct
 import tempfile
 import unittest
 import zipfile
@@ -14,9 +13,13 @@ spec.loader.exec_module(branding)
 
 
 class AlternateIconPackagingTests(unittest.TestCase):
-    def test_icon_registration_payload_and_existing_icons(self):
+    def test_branding_preserves_bazel_icons(self):
         primary = {"CFBundleIconName": "Swiftgram", "CFBundleIconFiles": ["PrimaryIcon"]}
-        existing = {"SGSky": {"CFBundleIconFiles": ["Sky"]}}
+        existing = {
+            "ConceptDefault": {"CFBundleIconFiles": ["ConceptDefault"]},
+            "ConceptWhite": {"CFBundleIconFiles": ["ConceptWhite"]},
+            "ConceptPurple": {"CFBundleIconFiles": ["ConceptPurple"]},
+        }
         plist = {
             "CFBundleIdentifier": "ph.telegra.Telegraph",
             "CFBundleIcons": {"CFBundlePrimaryIcon": primary, "CFBundleAlternateIcons": existing},
@@ -38,19 +41,12 @@ class AlternateIconPackagingTests(unittest.TestCase):
                 self.assertEqual(len(archive.namelist()), len(set(archive.namelist())))
                 for key in ("CFBundleIcons", "CFBundleIcons~ipad"):
                     self.assertEqual(result[key]["CFBundlePrimaryIcon"], primary)
-                    self.assertEqual(result[key]["CFBundleAlternateIcons"]["SGSky"], existing["SGSky"])
-                    self.assertTrue(set(branding.CUSTOM_ICONS).issubset(result[key]["CFBundleAlternateIcons"]))
-                for name in branding.CUSTOM_ICONS:
-                    self.assertEqual(result["CFBundleIcons"]["CFBundleAlternateIcons"][name]["CFBundleIconFiles"], [name + "-60"])
-                    for suffix, size in (("60@2x", 120), ("60@3x", 180), ("76", 76), ("76@2x", 152), ("83.5@2x", 167)):
-                        filename = name + "-" + suffix + ".png"
-                        data = archive.read(prefix + filename)
-                        self.assertEqual(data, (branding.ICON_DIRECTORY / filename).read_bytes())
-                        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
-                        self.assertEqual(struct.unpack(">II", data[16:24]), (size, size))
-                        self.assertEqual(data[25], 2, "Home Screen icons must be opaque RGB")
+                    self.assertEqual(result[key]["CFBundleAlternateIcons"], existing)
+                self.assertFalse(any(name.endswith(".png") for name in archive.namelist()))
                 extension = plistlib.loads(archive.read(prefix + "PlugIns/Share.appex/Info.plist"))
                 self.assertNotIn("CFBundleIcons", extension)
+                self.assertEqual(result["CFBundleIdentifier"], branding.BUNDLE_ID)
+                self.assertEqual(result["CFBundleDisplayName"], branding.APP_NAME)
 
 
 if __name__ == "__main__":
