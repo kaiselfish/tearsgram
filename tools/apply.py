@@ -1321,9 +1321,11 @@ def patch_icons(repo: Path) -> bool:
     build_path = repo / "Telegram/BUILD"
     text = read(build_path)
     original = text
-    if "# MARK: tearsgram alternative icons" not in text:
-        old_build = '''# MARK: Swiftgram alternative icons
+    canonical_build = """# MARK: tearsgram alternative icons
 alternate_icon_folders = [
+    "ConceptDefault",
+    "ConceptWhite",
+    "ConceptPurple",
     "SGDefault",
     "SGBlack",
     "SGLegacy",
@@ -1341,16 +1343,15 @@ alternate_icon_folders = [
     "SGGold",
     "SGDucky",
     "SGDay"
-]
-#'''
-        new_build = '''# MARK: tearsgram alternative icons
-alternate_icon_folders = [
-    "ConceptDefault",
-    "ConceptWhite",
-    "ConceptPurple"
-]
-#'''
-        text = replace_once(text, old_build, new_build, build_path, "alternate icon folders")
+]"""
+    if canonical_build not in text:
+        start = text.find("alternate_icon_folders = [")
+        end = text.find("\n]", start) if start != -1 else -1
+        if start == -1 or end == -1:
+            raise PatchError(f"{build_path}: alternate_icon_folders block not found")
+        mark = text.rfind("# MARK:", 0, start)
+        segment_start = mark if mark != -1 else start
+        text = text[:segment_start] + canonical_build + text[end + 2:]
     if text != original:
         write(build_path, text)
         changed = True
@@ -1358,7 +1359,7 @@ alternate_icon_folders = [
     app_delegate_path = repo / "submodules/TelegramUI/Sources/AppDelegate.swift"
     text = read(app_delegate_path)
     original = text
-    if 'PresentationAppIcon(name: "ConceptDefault"' not in text:
+    if not ('PresentationAppIcon(name: "ConceptDefault"' in text and 'PresentationAppIcon(name: "SGDefault"' in text):
         start_marker = "        }, getAvailableAlternateIcons: {\n"
         end_marker = "        }, getAlternateIconName: {\n"
         start = text.find(start_marker)
@@ -1369,12 +1370,28 @@ alternate_icon_folders = [
             if #available(iOS 10.3, *) {
                 // MARK: tearsgram
                 // The primary icon is ConceptDefault (see prepare-mod-icon.py),
-                // so it is the default entry. Only these three icons are
-                // packaged into the IPA.
+                // so it is the default entry. The full Swiftgram icon set is
+                // kept alongside the Concept icons.
                 return [
                     PresentationAppIcon(name: "ConceptDefault", imageName: "ConceptDefault", isDefault: true),
                     PresentationAppIcon(name: "ConceptWhite", imageName: "ConceptWhite"),
-                    PresentationAppIcon(name: "ConceptPurple", imageName: "ConceptPurple")
+                    PresentationAppIcon(name: "ConceptPurple", imageName: "ConceptPurple"),
+                    PresentationAppIcon(name: "SGDefault", imageName: "SGDefault"),
+                    PresentationAppIcon(name: "SGBlack", imageName: "SGBlack"),
+                    PresentationAppIcon(name: "SGLegacy", imageName: "SGLegacy"),
+                    PresentationAppIcon(name: "SGInverted", imageName: "SGInverted"),
+                    PresentationAppIcon(name: "SGWhite", imageName: "SGWhite"),
+                    PresentationAppIcon(name: "SGNight", imageName: "SGNight"),
+                    PresentationAppIcon(name: "SGSky", imageName: "SGSky"),
+                    PresentationAppIcon(name: "SGTitanium", imageName: "SGTitanium"),
+                    PresentationAppIcon(isSGPro: true, name: "SGPro", imageName: "SGPro"),
+                    PresentationAppIcon(isSGPro: true, name: "SGDay", imageName: "SGDay"),
+                    PresentationAppIcon(isSGPro: true, name: "SGGold", imageName: "SGGold"),
+                    SGSimpleSettings.shared.duckyAppIconAvailable ? PresentationAppIcon(isSGPro: true, name: "SGDucky", imageName: "SGDucky") : PresentationAppIcon(name: "", imageName: ""), // Empty
+                    PresentationAppIcon(name: "SGNeon", imageName: "SGNeon"),
+                    PresentationAppIcon(name: "SGNeonBlue", imageName: "SGNeonBlue"),
+                    PresentationAppIcon(name: "SGGlass", imageName: "SGGlass"),
+                    PresentationAppIcon(name: "SGSparkling", imageName: "SGSparkling")
                 ]
             } else {
                 return []
@@ -1388,24 +1405,28 @@ alternate_icon_folders = [
     theme_icon_path = repo / "submodules/SettingsUI/Sources/Themes/ThemeSettingsAppIconItem.swift"
     text = read(theme_icon_path)
     original = text
-    if 'case "ConceptDefault":' not in text:
-        text = replace_once(
-            text,
-            '                            switch icon.name {\n                                case "SGDefault":',
+    if 'name = "Concept White"' not in text:
+        switch_start = text.find('                            switch icon.name {')
+        sg_default = text.find('                                case "SGDefault":', switch_start)
+        sg_black = text.find('                                case "SGBlack":', sg_default)
+        if switch_start == -1 or sg_default == -1 or sg_black == -1:
+            raise PatchError(f"{theme_icon_path}: icon name switch not found")
+        replacement = (
             '                            switch icon.name {\n'
             '                                case "ConceptDefault":\n'
             '                                    name = item.strings.Appearance_AppIconDefault\n'
             '                                    bordered = false\n'
             '                                case "ConceptWhite":\n'
-            '                                    name = "White"\n'
+            '                                    name = "Concept White"\n'
             '                                    bordered = false\n'
             '                                case "ConceptPurple":\n'
-            '                                    name = "Purple"\n'
+            '                                    name = "Concept Purple"\n'
             '                                    bordered = false\n'
-            '                                case "SGDefault":',
-            theme_icon_path,
-            "concept icon labels",
+            '                                case "SGDefault":\n'
+            '                                    name = "Swiftgram"\n'
+            '                                    bordered = false\n'
         )
+        text = text[:switch_start] + replacement + text[sg_black:]
     if text != original:
         write(theme_icon_path, text)
         changed = True
@@ -1798,7 +1819,14 @@ def verify(repo: Path) -> list[str]:
                 problems.append(f"{relative}: $(PRODUCT_BUNDLE_IDENTIFIER).{identifier} is not a permitted background task")
 
     concept_icons = ("ConceptDefault", "ConceptWhite", "ConceptPurple")
-    for name in concept_icons:
+    swiftgram_icons = (
+        "SGDefault", "SGBlack", "SGLegacy", "SGInverted", "SGWhite", "SGNight", "SGSky",
+        "SGTitanium", "SGNeon", "SGNeonBlue", "SGGlass", "SGSparkling", "SGBeta", "SGPro",
+        "SGGold", "SGDucky", "SGDay",
+    )
+    # SGBeta is packaged but intentionally hidden from the picker, as upstream.
+    swiftgram_picker_icons = tuple(name for name in swiftgram_icons if name != "SGBeta")
+    for name in concept_icons + swiftgram_icons:
         for suffix in ("2x", "3x"):
             file = repo / f"Telegram/Telegram-iOS/{name}.alticon/{name}@{suffix}.png"
             if not file.is_file():
@@ -1807,20 +1835,16 @@ def verify(repo: Path) -> list[str]:
     build_file = repo / "Telegram/BUILD"
     if build_file.is_file():
         text = read(build_file)
-        for name in concept_icons:
+        for name in concept_icons + swiftgram_icons:
             if f'"{name}"' not in text:
                 problems.append(f"Telegram/BUILD: {name} is not packaged as an alternate icon")
-        if '"SGDefault"' in text:
-            problems.append("Telegram/BUILD: the old Swiftgram alternate icon set is still packaged")
 
     app_delegate = repo / "submodules/TelegramUI/Sources/AppDelegate.swift"
     if app_delegate.is_file():
         text = read(app_delegate)
-        for name in concept_icons:
-            if f'PresentationAppIcon(name: "{name}"' not in text:
+        for name in concept_icons + swiftgram_picker_icons:
+            if f'"{name}", imageName: "{name}"' not in text:
                 problems.append(f"AppDelegate.swift: {name} is not offered by the icon picker")
-        if 'PresentationAppIcon(name: "SGDefault"' in text:
-            problems.append("AppDelegate.swift: the old Swiftgram icon picker is still active")
 
     theme_icon = repo / "submodules/SettingsUI/Sources/Themes/ThemeSettingsAppIconItem.swift"
     if theme_icon.is_file():
@@ -1828,6 +1852,8 @@ def verify(repo: Path) -> list[str]:
         for name in concept_icons:
             if f'case "{name}"' not in text:
                 problems.append(f"ThemeSettingsAppIconItem.swift: {name} has no label")
+        if 'case "SGDefault":\n                                    name = "Swiftgram"' not in text:
+            problems.append('ThemeSettingsAppIconItem.swift: SGDefault is not labelled "Swiftgram"')
 
     brand_ipa = repo / "mod-tools/brand-ipa.py"
     if brand_ipa.is_file():

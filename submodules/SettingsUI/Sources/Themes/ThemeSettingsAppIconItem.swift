@@ -387,13 +387,13 @@ class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
                                     name = item.strings.Appearance_AppIconDefault
                                     bordered = false
                                 case "ConceptWhite":
-                                    name = "White"
+                                    name = "Concept White"
                                     bordered = false
                                 case "ConceptPurple":
-                                    name = "Purple"
+                                    name = "Concept Purple"
                                     bordered = false
                                 case "SGDefault":
-                                    name = item.strings.Appearance_AppIconDefault
+                                    name = "Swiftgram"
                                     bordered = false
                                 case "SGBlack":
                                     name = "Black"

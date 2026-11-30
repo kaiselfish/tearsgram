@@ -1046,12 +1046,28 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             if #available(iOS 10.3, *) {
                 // MARK: tearsgram
                 // The primary icon is ConceptDefault (see prepare-mod-icon.py),
-                // so it is the default entry. Only these three icons are
-                // packaged into the IPA.
+                // so it is the default entry. The full Swiftgram icon set is
+                // kept alongside the Concept icons.
                 return [
                     PresentationAppIcon(name: "ConceptDefault", imageName: "ConceptDefault", isDefault: true),
                     PresentationAppIcon(name: "ConceptWhite", imageName: "ConceptWhite"),
-                    PresentationAppIcon(name: "ConceptPurple", imageName: "ConceptPurple")
+                    PresentationAppIcon(name: "ConceptPurple", imageName: "ConceptPurple"),
+                    PresentationAppIcon(name: "SGDefault", imageName: "SGDefault"),
+                    PresentationAppIcon(name: "SGBlack", imageName: "SGBlack"),
+                    PresentationAppIcon(name: "SGLegacy", imageName: "SGLegacy"),
+                    PresentationAppIcon(name: "SGInverted", imageName: "SGInverted"),
+                    PresentationAppIcon(name: "SGWhite", imageName: "SGWhite"),
+                    PresentationAppIcon(name: "SGNight", imageName: "SGNight"),
+                    PresentationAppIcon(name: "SGSky", imageName: "SGSky"),
+                    PresentationAppIcon(name: "SGTitanium", imageName: "SGTitanium"),
+                    PresentationAppIcon(isSGPro: true, name: "SGPro", imageName: "SGPro"),
+                    PresentationAppIcon(isSGPro: true, name: "SGDay", imageName: "SGDay"),
+                    PresentationAppIcon(isSGPro: true, name: "SGGold", imageName: "SGGold"),
+                    SGSimpleSettings.shared.duckyAppIconAvailable ? PresentationAppIcon(isSGPro: true, name: "SGDucky", imageName: "SGDucky") : PresentationAppIcon(name: "", imageName: ""), // Empty
+                    PresentationAppIcon(name: "SGNeon", imageName: "SGNeon"),
+                    PresentationAppIcon(name: "SGNeonBlue", imageName: "SGNeonBlue"),
+                    PresentationAppIcon(name: "SGGlass", imageName: "SGGlass"),
+                    PresentationAppIcon(name: "SGSparkling", imageName: "SGSparkling")
                 ]
             } else {
                 return []

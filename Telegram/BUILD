@@ -325,7 +325,24 @@ filegroup(
 alternate_icon_folders = [
     "ConceptDefault",
     "ConceptWhite",
-    "ConceptPurple"
+    "ConceptPurple",
+    "SGDefault",
+    "SGBlack",
+    "SGLegacy",
+    "SGInverted",
+    "SGWhite",
+    "SGNight",
+    "SGSky",
+    "SGTitanium",
+    "SGNeon",
+    "SGNeonBlue",
+    "SGGlass",
+    "SGSparkling",
+    "SGBeta",
+    "SGPro",
+    "SGGold",
+    "SGDucky",
+    "SGDay"
 ]
 #
 

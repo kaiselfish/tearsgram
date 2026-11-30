@@ -21,9 +21,9 @@
 | `Swiftgram/SGSettingsUI/Sources/SGModIconsController.swift` | Удалён. Отдельный экран выбора иконок больше не нужен: «Иконка приложения» открывает штатный телеграмовский выбор темы/иконки |
 | `Swiftgram/SGAppBadgeAssets/.../TearsgramAppBadge.imageset/` | новый ассет значка (93×22 pt, @1x/@2x/@3x), без рамки |
 | `Swiftgram/SGAppBadgeAssets/.../TearsgramTwilightBadge.imageset/`, `.../TearsgramTrollfaceBadge.imageset/` | фото-бейджи из `branding/twilight.png` и `branding/trollface.png`: картинка в пилюле, без текста и без окантовки |
-| `Telegram/Telegram-iOS/Concept{White,Default,Purple}.alticon/` | ровно три альтернативные иконки (120/180 px, @2x/@3x) из `branding/Concept*.png`; `Telegram/BUILD` перечисляет только их |
-| `submodules/TelegramUI/Sources/AppDelegate.swift` | `getAvailableAlternateIcons` возвращает ровно три Concept-иконки, дефолт — `ConceptDefault` |
-| `submodules/SettingsUI/Sources/Themes/ThemeSettingsAppIconItem.swift` | подписи `Concept White` / `Concept Default` / `Concept Purple` в штатном выборе иконок |
+| `Telegram/Telegram-iOS/Concept{White,Default,Purple}.alticon/` | три Concept-иконки (120/180 px, @2x/@3x) из `branding/Concept*.png`; `Telegram/BUILD` пакует их вместе со всем набором Swiftgram (`SG*`, 17 иконок) |
+| `submodules/TelegramUI/Sources/AppDelegate.swift` | `getAvailableAlternateIcons` возвращает Concept-иконки (дефолт — `ConceptDefault`) и полный список Swiftgram (`SGDefault`…`SGSparkling`) |
+| `submodules/SettingsUI/Sources/Themes/ThemeSettingsAppIconItem.swift` | подписи `Concept White` / `Concept Purple`; `SGDefault` подписана `Swiftgram`, остальные SG-иконки сохранили штатные имена |
 | `branding/AppIcon-1024.png` | главная иконка приложения, сгенерирована из `ConceptDefault@3x.png` (`tools/make_branding.py`); туда же пишется устаревший `Swiftgram.png` |
 | `Swiftgram/SGSimpleSettings/Sources/SGBadges.swift` | новый файл. Реестр бейджей аккаунтов `SGCustomBadges`: общий список загружается из `branding/badges.json` репозитория (raw.githubusercontent, кеш 10 минут), локальные бейджи хранятся в `UserDefaults` и перекрывают общие; экспорт в JSON |
 | `Swiftgram/SGSettingsUI/Sources/SGBadgesController.swift` | новый файл. Экран «Бейджи аккаунтов»: выбор аккаунта, текст и цвет бейджа, список, копирование общего JSON, ссылка на файл в GitHub |
@@ -74,14 +74,17 @@ runtime-рендерер используют ровно этот размер. 
 | --- | --- | --- |
 | `Стандартная` | основной `Assets.car` | `branding/AppIcon-1024.png` (из `ConceptDefault@3x.png`) |
 | `Concept White` | `CFBundleAlternateIcons["ConceptWhite"]` | `Telegram/Telegram-iOS/ConceptWhite.alticon/` |
-| `Concept Default` | `CFBundleAlternateIcons["ConceptDefault"]` | `Telegram/Telegram-iOS/ConceptDefault.alticon/` |
 | `Concept Purple` | `CFBundleAlternateIcons["ConceptPurple"]` | `Telegram/Telegram-iOS/ConceptPurple.alticon/` |
+| `Swiftgram` | `CFBundleAlternateIcons["SGDefault"]` | `Telegram/Telegram-iOS/SGDefault.alticon/` |
+| `Black`, `Legacy`, `Inverted`, `White`, `Night`, `Sky`, `Titanium`, `Neon`, `Neon Blue`, `Glass`, `Sparkling`, `Beta`, `Pro`, `Gold`, `Ducky`, `Day` | `CFBundleAlternateIcons["SG*"]` | `Telegram/Telegram-iOS/SG*.alticon/` |
 
-Ровно три альтернативные иконки; выбор — штатный телеграмовский экран темы/иконки
-(`themeSettingsController(context:focusOnItemTag: .icon)`), отдельный `SGModIconsController`
-удалён, инъекция `NGCustom*` из `brand-ipa.py` убрана. `ConceptDefault` помечена
-`isDefault: true` и совпадает с главной иконкой, поэтому после переподписи в Sideloadly
-выбранная иконка не «слетает».
+Оба набора живут вместе в штатном телеграмовском выборе иконки
+(`themeSettingsController(context:focusOnItemTag: .icon)`): три Concept и 17 Swiftgram.
+`ConceptDefault` помечена `isDefault: true` и совпадает с главной иконкой, поэтому после
+переподписи в Sideloadly выбранная иконка не «слетает». `SGDefault` подписана `Swiftgram`,
+чтобы не путаться с «Стандартной» (Concept Default). `SGPro` / `SGDay` / `SGGold` /
+`SGDucky` по-прежнему требуют SGPro. Отдельный `SGModIconsController` удалён, инъекция
+`NGCustom*` из `brand-ipa.py` убрана — упаковкой управляет только `Telegram/BUILD`.
 
 ## Уведомления: почему пуша нет и что вместо него
 

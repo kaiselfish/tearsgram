@@ -7,9 +7,19 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+REPO = ROOT.parent
 spec = importlib.util.spec_from_file_location("brand_ipa", ROOT / "brand-ipa.py")
 branding = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(branding)
+
+CONCEPT_ICONS = ("ConceptDefault", "ConceptWhite", "ConceptPurple")
+SWIFTGRAM_ICONS = (
+    "SGDefault", "SGBlack", "SGLegacy", "SGInverted", "SGWhite", "SGNight", "SGSky",
+    "SGTitanium", "SGNeon", "SGNeonBlue", "SGGlass", "SGSparkling", "SGBeta", "SGPro",
+    "SGGold", "SGDucky", "SGDay",
+)
+# SGBeta is packaged but intentionally hidden from the picker, as upstream.
+SWIFTGRAM_PICKER_ICONS = tuple(name for name in SWIFTGRAM_ICONS if name != "SGBeta")
 
 
 class AlternateIconPackagingTests(unittest.TestCase):
@@ -19,6 +29,8 @@ class AlternateIconPackagingTests(unittest.TestCase):
             "ConceptDefault": {"CFBundleIconFiles": ["ConceptDefault"]},
             "ConceptWhite": {"CFBundleIconFiles": ["ConceptWhite"]},
             "ConceptPurple": {"CFBundleIconFiles": ["ConceptPurple"]},
+            "SGDefault": {"CFBundleIconFiles": ["SGDefault"]},
+            "SGBlack": {"CFBundleIconFiles": ["SGBlack"]},
         }
         plist = {
             "CFBundleIdentifier": "ph.telegra.Telegraph",
@@ -47,6 +59,24 @@ class AlternateIconPackagingTests(unittest.TestCase):
                 self.assertNotIn("CFBundleIcons", extension)
                 self.assertEqual(result["CFBundleIdentifier"], branding.BUNDLE_ID)
                 self.assertEqual(result["CFBundleDisplayName"], branding.APP_NAME)
+
+
+class AlternateIconRegistryTests(unittest.TestCase):
+    def test_build_packages_concept_and_swiftgram_icons(self):
+        text = (REPO / "Telegram" / "BUILD").read_text(encoding="utf-8")
+        for name in CONCEPT_ICONS + SWIFTGRAM_ICONS:
+            self.assertIn(f'"{name}"', text, f"{name} is not packaged as an alternate icon")
+
+    def test_alticon_bundles_exist(self):
+        for name in CONCEPT_ICONS + SWIFTGRAM_ICONS:
+            for suffix in ("2x", "3x"):
+                path = REPO / "Telegram" / "Telegram-iOS" / f"{name}.alticon" / f"{name}@{suffix}.png"
+                self.assertTrue(path.is_file(), f"missing {path}")
+
+    def test_picker_offers_concept_and_swiftgram_icons(self):
+        text = (REPO / "submodules" / "TelegramUI" / "Sources" / "AppDelegate.swift").read_text(encoding="utf-8")
+        for name in CONCEPT_ICONS + SWIFTGRAM_PICKER_ICONS:
+            self.assertIn(f'"{name}", imageName: "{name}"', text, f"{name} is not offered by the picker")
 
 
 if __name__ == "__main__":
