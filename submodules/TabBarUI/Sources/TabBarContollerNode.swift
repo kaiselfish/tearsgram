@@ -234,6 +234,9 @@ final class TabBarControllerNode: ASDisplayNode {
     }
     
     private func updateImpl(params: Params, transition: ContainedViewLayoutTransition) -> CGFloat? {
+        // MARK: Swiftgram
+        let isLegacy = SGSimpleSettings.shared.oldDesign
+        //
         var panelsBottomInset: CGFloat = params.layout.insets(options: []).bottom
         if params.layout.metrics.widthClass == .regular, let inputHeight = params.layout.inputHeight, inputHeight != 0.0 {
             panelsBottomInset = inputHeight + 8.0
@@ -252,11 +255,16 @@ final class TabBarControllerNode: ASDisplayNode {
         }
 
         var sideInset: CGFloat = 12.0
-        if tabBarBottomInset <= 28.0 {
+        if isLegacy {
+            sideInset = 0.0
+        } else if tabBarBottomInset <= 28.0 {
             sideInset = 20.0
         }
         
-        let sidePlacement = self.sidePlacement(for: params.layout)
+        // The classic bar is flush with the window's bottom edge; its component covers the safe area itself.
+        let legacySafeInset: CGFloat = params.layout.insets(options: []).bottom
+
+        let sidePlacement = isLegacy ? nil : self.sidePlacement(for: params.layout)
         let previousAppliedPlacement = self.tabBarView.view == nil ? nil : self.appliedPlacement
         let appliedPlacement = TabBarAppliedPlacement(placement: sidePlacement, containerSize: params.layout.size, isHidden: self.tabBarHidden)
         self.appliedPlacement = appliedPlacement
@@ -294,6 +302,7 @@ final class TabBarControllerNode: ASDisplayNode {
             transition: tabBarTransition,
             component: AnyComponent(TabBarComponent(
                 theme: self.theme,
+                isLiftedStateEnabled: !isLegacy, // MARK: Swiftgram
                 strings: self.strings,
                 items: self.tabBarItems.map { item in
                     let itemId = AnyHashable(ObjectIdentifier(item.item))
@@ -329,7 +338,7 @@ final class TabBarControllerNode: ASDisplayNode {
                     )
                 },
                 // MARK: Swiftgram
-                search: (sidePlacement != nil || (!self.sgSearchEnabled && self.currentController?.tabBarSearchState?.isActive != true)) ? nil : TabBarComponent.Search(
+                search: (isLegacy || sidePlacement != nil || (!self.sgSearchEnabled && self.currentController?.tabBarSearchState?.isActive != true)) ? nil : TabBarComponent.Search(
                     isActive: self.currentController?.tabBarSearchState?.isActive ?? false,
                     activate: { [weak self] in
                         guard let self else {
@@ -346,9 +355,9 @@ final class TabBarControllerNode: ASDisplayNode {
                 ),
                 //
                 selectedId: selectedId,
-                outerInsets: UIEdgeInsets(top: 0.0, left: sideInset, bottom: tabBarBottomInset, right: sideInset),
+                outerInsets: UIEdgeInsets(top: 0.0, left: isLegacy ? 0.0 : sideInset, bottom: isLegacy ? legacySafeInset : tabBarBottomInset, right: isLegacy ? 0.0 : sideInset),
                 axis: sidePlacement == nil ? .horizontal : .vertical,
-                isCompact: tabBarIsCompact(layout: params.layout, sidePlacement: sidePlacement)
+                isCompact: isLegacy ? false : tabBarIsCompact(layout: params.layout, sidePlacement: sidePlacement)
             )),
             environment: {},
             containerSize: sidePlacement?.frame.size ?? CGSize(width: params.layout.size.width - sideInset * 2.0, height: 100.0)
@@ -356,6 +365,8 @@ final class TabBarControllerNode: ASDisplayNode {
         let tabBarFrame: CGRect
         if let sidePlacement {
             tabBarFrame = self.tabBarHidden ? sidePlacement.hiddenFrame(containerWidth: params.layout.size.width) : sidePlacement.frame
+        } else if isLegacy {
+            tabBarFrame = CGRect(origin: CGPoint(x: 0.0, y: params.layout.size.height - (self.tabBarHidden ? 0.0 : tabBarSize.height)), size: CGSize(width: params.layout.size.width, height: tabBarSize.height))
         } else {
             tabBarFrame = CGRect(origin: CGPoint(x: floor((params.layout.size.width - tabBarSize.width) * 0.5), y: params.layout.size.height - (self.tabBarHidden ? 0.0 : (tabBarSize.height + tabBarBottomInset))), size: tabBarSize)
         }

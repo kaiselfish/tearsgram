@@ -105,6 +105,7 @@ private enum SGBoolSetting: String {
     case nyStyleSnow
     case nyStyleLightning
     case tabBarSearchEnabled
+    case oldDesign
     case videoControlsInFooter
     case hideAccountInNotifications
 }
@@ -179,6 +180,8 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.toggle(id: id.count, section: .tabs, settingName: .tabBarSearchEnabled, value: SGSimpleSettings.shared.tabBarSearchEnabled, text: i18n("Settings.Tabs.SearchButton", lang), enabled: !SGSimpleSettings.shared.hideTabBar))
     entries.append(.toggle(id: id.count, section: .tabs, settingName: .wideTabBar, value: SGSimpleSettings.shared.wideTabBar, text: i18n("Settings.Tabs.WideTabBar", lang), enabled: !SGSimpleSettings.shared.hideTabBar))
     entries.append(.notice(id: id.count, section: .tabs, text: i18n("Settings.Tabs.WideTabBar.Notice", lang)))
+    entries.append(.toggle(id: id.count, section: .tabs, settingName: .oldDesign, value: SGSimpleSettings.shared.oldDesign, text: i18n("Settings.Tabs.OldDesign", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .tabs, text: i18n("Settings.Tabs.OldDesign.Notice", lang)))
     
     entries.append(.header(id: id.count, section: .folders, text: strings.Settings_ChatFolders.uppercased(), badge: nil))
     entries.append(.toggle(id: id.count, section: .folders, settingName: .foldersAtBottom, value: experimentalUISettings.foldersTabAtBottom, text: i18n("Settings.Folders.BottomTab", lang), enabled: true))
@@ -391,6 +394,9 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             SGSimpleSettings.shared.tabBarSearchEnabled = value
         case .wideTabBar:
             SGSimpleSettings.shared.wideTabBar = value
+            askForRestart?()
+        case .oldDesign:
+            SGSimpleSettings.shared.oldDesign = value
             askForRestart?()
         case .foldersAtBottom:
             let _ = (

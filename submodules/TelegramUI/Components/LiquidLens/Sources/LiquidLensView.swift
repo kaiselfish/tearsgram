@@ -134,6 +134,7 @@ public final class LiquidLensView: UIView {
     private var pendingLensParams: LensParams?
 
     private var liftedDisplayLink: SharedDisplayLinkDriver.Link?
+    private var isBackgroundHidden: Bool = false
 
     public var selectionOrigin: CGPoint? {
         return self.params?.selectionOrigin
@@ -296,6 +297,27 @@ public final class LiquidLensView: UIView {
             return
         }
         lensView.perform(NSSelectorFromString("setLiftedContainerView:"), with: view)
+    }
+
+    /// Hides the selection lens and its glass background while keeping the selected item's content visible. The
+    /// classic tab bar of the Old Design setting uses it: it draws its own opaque bar instead of the lens.
+    public func setBackgroundHidden(_ isHidden: Bool) {
+        if self.isBackgroundHidden == isHidden {
+            return
+        }
+        self.isBackgroundHidden = isHidden
+        self.restingBackgroundView.isHidden = isHidden
+        self.lensView?.isHidden = isHidden
+        // The background is the parent of the items' container: hiding it would hide the bar's content, so only
+        // its material goes (the custom glass implementation is in use when this is called).
+        self.backgroundView?.isGlassHidden = isHidden
+        self.legacySelectionView?.isHidden = isHidden
+        if self.lensView == nil {
+            // On the legacy path the content is masked to the lens's blob: without the lens the whole content
+            // must show, and the lifted (selected) item must not stay masked either.
+            self.contentView.mask = isHidden ? nil : self.legacyContentMaskView
+            self.liftedContainerView.mask = isHidden ? nil : self.legacyLiftedContentBlobMaskView
+        }
     }
 
     public func update(size: CGSize, cornerRadius: CGFloat? = nil, selectionOrigin: CGPoint, selectionSize: CGSize, inset: CGFloat, liftedInset: CGFloat = 4.0, isDark: Bool, isLifted: Bool, isCollapsed: Bool = false, transition: ComponentTransition) {

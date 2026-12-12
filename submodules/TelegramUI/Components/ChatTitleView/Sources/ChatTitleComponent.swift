@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import SGSimpleSettings // MARK: Swiftgram
 import Display
 import ComponentFlow
 import TelegramPresentationData
@@ -1441,6 +1442,7 @@ public final class ChatTitleComponent: Component {
                 }
                 transition.setFrame(view: backgroundView, frame: containerFrame)
                 backgroundView.update(size: containerFrame.size, cornerRadius: containerFrame.height * 0.5, isDark: component.theme.overallDarkAppearance, tintColor: .init(kind: component.preferClearGlass ? .clear : .panel), isInteractive: isEnabled, transition: transition)
+                backgroundView.isGlassHidden = SGSimpleSettings.shared.oldDesign // MARK: Swiftgram
                 // Not while a transition has it (`lendGlassPillContent`, `lendExpansionLabels`): the transition places it.
                 if self.lentContentWrapper == nil && self.lentExpansionLabels == nil {
                     transition.setFrame(view: self.contentContainer, frame: CGRect(origin: CGPoint(), size: containerFrame.size))

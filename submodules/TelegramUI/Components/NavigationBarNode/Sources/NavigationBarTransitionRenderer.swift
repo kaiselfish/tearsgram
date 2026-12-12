@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import SGSimpleSettings // MARK: Swiftgram
 import AsyncDisplayKit
 import Display
 import ComponentFlow
@@ -10,6 +11,12 @@ import NavigationBarComponent
 /// The renderer of a navigation transition between two bars built on `NavigationBarComponent`; nil for any other pair,
 /// which then slides with its screens.
 public func makeNavigationBarTransitionRenderer(bottom: NavigationBarTransitionSource, top: NavigationBarTransitionSource) -> NavigationBarTransitionRenderer? {
+    // MARK: Swiftgram
+    // The classic design has no glass capsules to morph between two bars: its bars slide with their screens.
+    if SGSimpleSettings.shared.oldDesign {
+        return nil
+    }
+    //
     guard let bottom = bottom as? NavigationBarComponentTransitionSource, let top = top as? NavigationBarComponentTransitionSource, bottom.componentTransitionState != nil, top.componentTransitionState != nil else {
         return nil
     }

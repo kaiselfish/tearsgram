@@ -538,6 +538,47 @@ public class GlassBackgroundView: UIView {
         }
     }
 
+    /// Hides what the glass draws (its material, border and shadow) while its content stays visible. The classic
+    /// design of the Old Design setting uses it to drop the navigation bar's glass capsules.
+    public var isGlassHidden: Bool = false {
+        didSet {
+            if self.isGlassHidden != oldValue {
+                self.applyGlassHidden()
+            }
+        }
+    }
+
+    // MARK: Swiftgram
+    /// The flat capsule drawn in place of the glass while `isGlassHidden` is set: the classic design of the Old
+    /// Design setting keeps a search field's fill, without the glass material. Nil leaves nothing behind.
+    public var classicFillColor: UIColor? {
+        didSet {
+            if self.classicFillColor != oldValue {
+                self.applyClassicFill()
+            }
+        }
+    }
+    private let classicFillView = UIView()
+    private var classicFillCornerRadius: CGFloat = 0.0
+    //
+
+    private func applyClassicFill() {
+        self.classicFillView.backgroundColor = self.classicFillColor
+        self.classicFillView.frame = self.bounds
+        self.classicFillView.layer.cornerRadius = self.classicFillCornerRadius
+        self.applyGlassHidden()
+    }
+
+    private func applyGlassHidden() {
+        self.legacyView?.isHidden = self.isGlassHidden
+        self.foregroundView?.isHidden = self.isGlassHidden
+        self.shadowView?.isHidden = self.isGlassHidden
+        self.legacyHighlightContainerView?.isHidden = self.isGlassHidden
+        // MARK: Swiftgram
+        self.classicFillView.isHidden = !(self.isGlassHidden && self.classicFillColor != nil)
+        //
+    }
+
     /// Puts a new effect view in place of the native one, with the same effect, shape and content (`contentView` is then
     /// the new one's). UIKit's press on interactive glass (`_UIFlexInteraction`) belongs to the effect view it started on,
     /// and a glass it is pressing is not fused with its neighbours in a glass container: it keeps its own edge inside
@@ -615,6 +656,13 @@ public class GlassBackgroundView: UIView {
         
         super.init(frame: frame)
         
+        // MARK: Swiftgram
+        self.classicFillView.isUserInteractionEnabled = false
+        self.classicFillView.isHidden = true
+        self.classicFillView.layer.masksToBounds = true
+        self.addSubview(self.classicFillView)
+        //
+
         if let shadowView = self.shadowView {
             self.addSubview(shadowView)
         }
@@ -730,6 +778,15 @@ public class GlassBackgroundView: UIView {
             self.legacyHighlightClippingContext?.update(shape: shape, size: size, transition: transition)
         }
         
+        // MARK: Swiftgram
+        if self.classicFillColor != nil {
+            let cornerRadius = shape.cornerRadii(for: size).maximum
+            self.classicFillCornerRadius = cornerRadius
+            transition.setFrame(view: self.classicFillView, frame: CGRect(origin: CGPoint(), size: size))
+            transition.setCornerRadius(layer: self.classicFillView.layer, cornerRadius: cornerRadius)
+        }
+        //
+
         let shadowInset: CGFloat = 32.0
         
         if let innerColor = tintColor.innerColor {
@@ -1719,6 +1776,15 @@ public final class GlassContextExtractableContainer: UIView, ContextExtractableC
         }
         set {
             self.glassView.nativeBlurRadius = newValue
+        }
+    }
+    /// Hides the capsule's glass while its buttons stay visible (the Old Design's classic navigation bar).
+    public var isGlassHidden: Bool {
+        get {
+            return self.glassView.isGlassHidden
+        }
+        set {
+            self.glassView.isGlassHidden = newValue
         }
     }
     /// The tint the glass was last given.

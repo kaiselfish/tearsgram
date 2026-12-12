@@ -424,6 +424,11 @@ public final class TabBarComponent: Component {
         private let backgroundContainer: GlassBackgroundContainerView
         private let liquidLensView: LiquidLensView
         private let contextGestureContainerView: ContextControllerSourceView
+        // MARK: Swiftgram
+        private let classicBackgroundView = UIView()
+        private let classicSeparatorView = UIView()
+        private var isClassicStyle: Bool = false
+        //
         
         private var measureItemViews: [AnyHashable: ComponentView<Empty>] = [:]
         private var itemViews: [AnyHashable: ComponentView<Empty>] = [:]
@@ -460,6 +465,15 @@ public final class TabBarComponent: Component {
                 self.traitOverrides.horizontalSizeClass = .compact
             }
             
+            // MARK: Swiftgram
+            self.classicBackgroundView.isHidden = true
+            self.classicBackgroundView.isUserInteractionEnabled = false
+            self.classicSeparatorView.isHidden = true
+            self.classicSeparatorView.isUserInteractionEnabled = false
+            self.addSubview(self.classicBackgroundView)
+            self.addSubview(self.classicSeparatorView)
+            //
+
             self.addSubview(self.backgroundContainer)
             self.backgroundContainer.contentView.addSubview(self.contextGestureContainerView)
             
@@ -672,9 +686,12 @@ public final class TabBarComponent: Component {
         
         func update(component: TabBarComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
             let innerInset: CGFloat = 4.0
-            var availableSize = CGSize(width: min(500.0, availableSize.width), height: availableSize.height)
             // MARK: Swiftgram
-            if component.axis == .horizontal && !(SGSimpleSettings.shared.wideTabBar || component.search?.isActive ?? false) {
+            let isLegacy = SGSimpleSettings.shared.oldDesign
+            //
+            var availableSize = CGSize(width: isLegacy ? availableSize.width : min(500.0, availableSize.width), height: availableSize.height) // MARK: Swiftgram
+            // MARK: Swiftgram
+            if !isLegacy && component.axis == .horizontal && !(SGSimpleSettings.shared.wideTabBar || component.search?.isActive ?? false) {
                 let widthReducer: CGFloat
 
                 switch component.items.count {
@@ -705,7 +722,7 @@ public final class TabBarComponent: Component {
                 transition = .immediate
             }
             // Search is laid out on the horizontal axis only.
-            let search = component.axis == .horizontal ? component.search : nil
+            let search = (component.axis == .horizontal && !isLegacy) ? component.search : nil
             let alphaTransition: ComponentTransition = transition.animation.isImmediate ? .immediate : .easeInOut(duration: 0.25)
             let _ = alphaTransition
 
@@ -715,8 +732,8 @@ public final class TabBarComponent: Component {
             self.overrideUserInterfaceStyle = component.theme.overallDarkAppearance ? .dark : .light
 
             // MARK: Swiftgram
-            let sgShowsTitle = !component.isCompact && SGSimpleSettings.shared.showTabNames
-            let barHeight: CGFloat = (sgShowsTitle ? 56.0 : 40.0) + innerInset * 2.0
+            let sgShowsTitle = isLegacy || (!component.isCompact && SGSimpleSettings.shared.showTabNames)
+            let barHeight: CGFloat = isLegacy ? 49.0 : (sgShowsTitle ? 56.0 : 40.0) + innerInset * 2.0
             //
 
             var unboundItemWidths: [CGFloat] = []
@@ -756,7 +773,19 @@ public final class TabBarComponent: Component {
             }
             var itemsLayout = tabBarItemsLayout(axis: component.axis, isCompact: component.isCompact, unboundItemWidths: unboundItemWidths, availableLength: availableLength)
             // MARK: Swiftgram
-            if component.axis == .horizontal && !sgShowsTitle {
+            if isLegacy && component.axis == .horizontal {
+                // The classic bottom bar: a flat 49pt strip across the window, its items sharing it equally.
+                itemsLayout.size = CGSize(width: availableSize.width, height: barHeight)
+                for index in itemsLayout.itemFrames.indices {
+                    itemsLayout.itemFrames[index].origin.y = 0.0
+                    itemsLayout.itemFrames[index].size.height = barHeight
+                }
+                // The equal split floors each item to a whole pixel: the last one takes the remainder so that the
+                // bar's background reaches the window's right edge.
+                if let lastIndex = itemsLayout.itemFrames.indices.last {
+                    itemsLayout.itemFrames[lastIndex].size.width = max(0.0, availableSize.width - innerInset - itemsLayout.itemFrames[lastIndex].minX)
+                }
+            } else if component.axis == .horizontal && !sgShowsTitle {
                 itemsLayout.size.height = barHeight
                 for index in itemsLayout.itemFrames.indices {
                     itemsLayout.itemFrames[index].size.height = barHeight - innerInset * 2.0
@@ -856,7 +885,9 @@ public final class TabBarComponent: Component {
                             itemAlphaTransition.setBlur(layer: selectedItemComponentView.layer, radius: 10.0)
                         }
                     } else {
-                        itemTransition.setAlpha(view: itemComponentView, alpha: 1.0)
+                        // The classic bar draws no lens over the selected item: its tinted content comes from the
+                        // selected view alone, so the plain one beneath it must not show through.
+                        itemTransition.setAlpha(view: itemComponentView, alpha: (isLegacy && isItemSelected) ? 0.0 : 1.0)
                         itemAlphaTransition.setBlur(layer: itemComponentView.layer, radius: 0.0)
                         itemTransition.setAlpha(view: selectedItemComponentView, alpha: 1.0)
                         itemAlphaTransition.setBlur(layer: selectedItemComponentView.layer, radius: 0.0)
@@ -914,7 +945,20 @@ public final class TabBarComponent: Component {
             
             self.liquidLensView.update(size: lensSize, cornerRadius: component.axis == .vertical ? lensSize.width * 0.5 : nil, selectionOrigin: lensSelectionFrame.origin, selectionSize: lensSelectionFrame.size, inset: 4.0, isDark: component.theme.overallDarkAppearance, isLifted: self.selectionGestureState != nil && component.isLiftedStateEnabled, isCollapsed: isLensCollapsed, transition: transition.withUserData(LiquidLensView.TransitionInfo(disableAnimationWorkarounds: !component.isLiftedStateEnabled)))
 
+            // MARK: Swiftgram
+            if self.isClassicStyle != isLegacy {
+                self.isClassicStyle = isLegacy
+                self.liquidLensView.setBackgroundHidden(isLegacy)
+            }
+            //
+
             var size = tabsSize
+            // MARK: Swiftgram
+            if isLegacy && component.axis == .horizontal {
+                // The classic bar extends the window's bottom safe area with the same colour.
+                size.height += component.outerInsets.bottom
+            }
+            //
 
             if let search {
                 let searchSize: CGSize
@@ -966,6 +1010,20 @@ public final class TabBarComponent: Component {
                     })
                 }
             }
+
+            // MARK: Swiftgram
+            if isLegacy && component.axis == .horizontal {
+                self.classicBackgroundView.isHidden = false
+                self.classicBackgroundView.backgroundColor = component.theme.rootController.tabBar.backgroundColor
+                self.classicSeparatorView.isHidden = false
+                self.classicSeparatorView.backgroundColor = component.theme.rootController.tabBar.separatorColor
+                transition.setFrame(view: self.classicBackgroundView, frame: CGRect(origin: CGPoint(), size: size))
+                transition.setFrame(view: self.classicSeparatorView, frame: CGRect(x: 0.0, y: 0.0, width: size.width, height: UIScreenPixel))
+            } else {
+                self.classicBackgroundView.isHidden = true
+                self.classicSeparatorView.isHidden = true
+            }
+            //
 
             transition.setFrame(view: self.backgroundContainer, frame: CGRect(origin: CGPoint(), size: size))
             self.backgroundContainer.update(size: size, isDark: component.theme.overallDarkAppearance, transition: transition)
@@ -1311,7 +1369,7 @@ private final class ItemComponent: Component {
                         environment: {},
                         containerSize: CGSize(width: 100.0, height: 100.0)
                     )
-                    let iconFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - iconSize.width) * 0.5), y: iconY(regular: 8.0, height: iconSize.height)), size: iconSize)
+                    let iconFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - iconSize.width) * 0.5), y: iconY(regular: SGSimpleSettings.shared.oldDesign ? 4.0 : 8.0, height: iconSize.height)), size: iconSize)
                     if let imageIconView = imageIcon.view {
                         if imageIconView.superview == nil {
                             if let badgeView = self.badge?.view {
@@ -1333,7 +1391,8 @@ private final class ItemComponent: Component {
                 environment: {},
                 containerSize: CGSize(width: availableSize.width, height: 100.0)
             )
-            let titleFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - titleSize.width) * 0.5), y: availableSize.height - 8.0 - titleSize.height), size: titleSize)
+            let titleBottomInset: CGFloat = SGSimpleSettings.shared.oldDesign ? 4.0 : 8.0 // MARK: Swiftgram
+            let titleFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - titleSize.width) * 0.5), y: availableSize.height - titleBottomInset - titleSize.height), size: titleSize)
             if let titleView = self.title.view {
                 if titleView.superview == nil {
                     self.contextContainerView.contentView.addSubview(titleView)

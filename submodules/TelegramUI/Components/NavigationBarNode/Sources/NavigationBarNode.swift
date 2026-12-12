@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import SGSimpleSettings // MARK: Swiftgram
 import AsyncDisplayKit
 import Display
 import ComponentFlow
@@ -66,6 +67,11 @@ public final class NavigationBarNode: ASDisplayNode, NavigationBar, NavigationBa
     private var backdropAlpha: CGFloat = 1.0
     private var edgeEffectExtension: CGFloat = 0.0
     private let glassContainer: GlassBackgroundContainerView
+    // MARK: Swiftgram
+    /// The flat bar and its bottom hairline of the classic design (the Old Design setting).
+    private let classicBackgroundView = UIView()
+    private let classicSeparatorView = UIView()
+    //
     /// Advanced by each change of the bar's glass: only the latest change's readaptation runs (`readaptGlass`).
     private var glassReadaptationGeneration = 0
     private(set) var glassReadaptationCountForTesting = 0
@@ -153,6 +159,14 @@ public final class NavigationBarNode: ASDisplayNode, NavigationBar, NavigationBa
         self.view.addSubview(self.contentView)
         self.contentView.addSubview(self.backdropHost)
         self.backdropHost.addSubview(self.edgeEffectViewImpl)
+        // MARK: Swiftgram
+        self.classicBackgroundView.isHidden = true
+        self.classicBackgroundView.isUserInteractionEnabled = false
+        self.classicSeparatorView.isHidden = true
+        self.classicSeparatorView.isUserInteractionEnabled = false
+        self.backdropHost.insertSubview(self.classicBackgroundView, belowSubview: self.edgeEffectViewImpl)
+        self.backdropHost.insertSubview(self.classicSeparatorView, belowSubview: self.edgeEffectViewImpl)
+        //
         self.contentView.addSubview(self.glassContainer)
         self.glassContainer.contentView.addSubview(self.customOverBackgroundContentView)
         self.glassContainer.contentView.addSubview(self.rowHost)
@@ -408,17 +422,39 @@ public final class NavigationBarNode: ASDisplayNode, NavigationBar, NavigationBa
         transition.updateFrame(view: self.rowHost, frame: glassContentBounds)
         transition.updateFrame(view: self.titleHost, frame: glassContentBounds)
 
-        if let edgeEffectColor = theme.edgeEffectColor, edgeEffectColor.alpha == 0.0 {
+        // MARK: Swiftgram
+        if SGSimpleSettings.shared.oldDesign {
+            // The classic bar: a flat background with a bottom hairline, no glass capsules and no edge effect.
             self.edgeEffectViewImpl.isHidden = true
-        } else {
-            self.edgeEffectViewImpl.isHidden = false
 
-            let edgeEffectHeight: CGFloat = size.height + layout.additionalBackgroundHeight + 24.0
-            let edgeEffectFrame = CGRect(origin: CGPoint(x: 0.0, y: -20.0), size: CGSize(width: size.width, height: 20.0 + edgeEffectHeight))
-            transition.updatePosition(layer: self.edgeEffectViewImpl.layer, position: edgeEffectFrame.center)
-            transition.updateBounds(layer: self.edgeEffectViewImpl.layer, bounds: CGRect(origin: CGPoint(), size: edgeEffectFrame.size))
-            self.edgeEffectViewImpl.update(content: theme.edgeEffectColor ?? .white, blur: true, rect: CGRect(origin: CGPoint(), size: edgeEffectFrame.size), edge: .top, edgeSize: min(64.0, edgeEffectHeight), transition: ComponentTransition(transition))
+            let hidesBackground = (theme.edgeEffectColor?.alpha ?? 1.0) == 0.0
+            let classicAlpha: CGFloat = hidesBackground ? 0.0 : self.backdropAlpha
+
+            self.classicBackgroundView.isHidden = false
+            self.classicSeparatorView.isHidden = false
+            self.classicBackgroundView.backgroundColor = theme.backgroundColor ?? theme.edgeEffectColor ?? .white
+            self.classicSeparatorView.backgroundColor = theme.separatorColor ?? .clear
+            transition.updateFrame(view: self.classicBackgroundView, frame: backgroundFrame)
+            transition.updateFrame(view: self.classicSeparatorView, frame: CGRect(x: 0.0, y: backgroundFrame.maxY - UIScreenPixel, width: size.width, height: UIScreenPixel))
+            self.classicBackgroundView.alpha = classicAlpha
+            self.classicSeparatorView.alpha = classicAlpha
+        } else {
+            self.classicBackgroundView.isHidden = true
+            self.classicSeparatorView.isHidden = true
+
+            if let edgeEffectColor = theme.edgeEffectColor, edgeEffectColor.alpha == 0.0 {
+                self.edgeEffectViewImpl.isHidden = true
+            } else {
+                self.edgeEffectViewImpl.isHidden = false
+
+                let edgeEffectHeight: CGFloat = size.height + layout.additionalBackgroundHeight + 24.0
+                let edgeEffectFrame = CGRect(origin: CGPoint(x: 0.0, y: -20.0), size: CGSize(width: size.width, height: 20.0 + edgeEffectHeight))
+                transition.updatePosition(layer: self.edgeEffectViewImpl.layer, position: edgeEffectFrame.center)
+                transition.updateBounds(layer: self.edgeEffectViewImpl.layer, bounds: CGRect(origin: CGPoint(), size: edgeEffectFrame.size))
+                self.edgeEffectViewImpl.update(content: theme.edgeEffectColor ?? .white, blur: true, rect: CGRect(origin: CGPoint(), size: edgeEffectFrame.size), edge: .top, edgeSize: min(64.0, edgeEffectHeight), transition: ComponentTransition(transition))
+            }
         }
+        //
 
         let apparentAdditionalHeight: CGFloat = self.secondaryContentNode != nil ? (self.secondaryContentHeight) : 0.0
 
@@ -617,6 +653,14 @@ public final class NavigationBarNode: ASDisplayNode, NavigationBar, NavigationBa
         let alpha = max(0.0, min(1.0, alpha))
         self.backdropAlpha = alpha
         transition.updateAlpha(layer: self.edgeEffectViewImpl.layer, alpha: alpha)
+        // MARK: Swiftgram
+        if !self.classicBackgroundView.isHidden {
+            let hidesBackground = (self.presentationData.theme.edgeEffectColor?.alpha ?? 1.0) == 0.0
+            let classicAlpha: CGFloat = hidesBackground ? 0.0 : alpha
+            transition.updateAlpha(layer: self.classicBackgroundView.layer, alpha: classicAlpha)
+            transition.updateAlpha(layer: self.classicSeparatorView.layer, alpha: classicAlpha)
+        }
+        //
     }
 
     public func updatePresentationData(_ presentationData: NavigationBarPresentationData, transition: ContainedViewLayoutTransition) {
@@ -884,7 +928,8 @@ public final class NavigationBarNode: ASDisplayNode, NavigationBar, NavigationBa
         // views): no fade, no drift. The capsules leave the hierarchy because alpha does not hide native glass; the
         // column's container can be faded because it is a glass container itself.
         self.transitionRole = role
-        self.backdropHost.alpha = role != nil ? 0.0 : 1.0
+        // The classic design draws no transition glass: its bar keeps its own flat backdrop.
+        self.backdropHost.alpha = (role != nil && !SGSimpleSettings.shared.oldDesign) ? 0.0 : 1.0
         self.applyGlassVisibility()
     }
 

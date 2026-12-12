@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import SwiftSignalKit
+import SGSimpleSettings // MARK: Swiftgram
 import AsyncDisplayKit
 import Display
 import TelegramCore
@@ -1221,13 +1222,27 @@ public class SearchBarNode: ASDisplayNode, UITextFieldDelegate {
             transition.updateFrame(node: self.inlineSearchPlaceholder, frame: searchPlaceholderFrame)
             var isFirstTime = false
             if let theme = self.theme {
+                // MARK: Swiftgram
+                // On the glass path the plain fill is hidden (the glass draws the field). The classic design shows
+                // it instead, so it takes the search field's fill rather than the control colour used for glyphs.
+                let placeholderForegroundColor: UIColor
+                if SGSimpleSettings.shared.oldDesign {
+                    if theme.inputFill.alpha > 0.0 {
+                        placeholderForegroundColor = theme.inputFill
+                    } else {
+                        placeholderForegroundColor = self.presentationTheme.rootController.navigationSearchBar.inputFillColor
+                    }
+                } else {
+                    placeholderForegroundColor = self.presentationTheme.chat.inputPanel.panelControlColor
+                }
+                //
                 let _ = self.inlineSearchPlaceholder.updateLayout(
                     placeholderString: self.placeholderString,
                     compactPlaceholderString: self.placeholderString,
                     constrainedSize: searchPlaceholderFrame.size,
                     expansionProgress: 1.0,
                     iconColor: theme.inputIcon,
-                    foregroundColor: self.presentationTheme.chat.inputPanel.panelControlColor,
+                    foregroundColor: placeholderForegroundColor,
                     backgroundColor: self.presentationTheme.rootController.navigationBar.opaqueBackgroundColor,
                     controlColor: self.presentationTheme.chat.inputPanel.panelControlColor,
                     preferClearGlass: self.preferClearGlass,

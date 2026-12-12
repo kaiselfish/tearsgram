@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import SGSimpleSettings // MARK: Swiftgram
 import Display
 import ComponentFlow
 import GlassBackgroundComponent
@@ -113,6 +114,7 @@ public final class NavigationBarComponent: Component {
 
     public final class View: UIView {
         private var component: NavigationBarComponent?
+        private var isClassicGlassHidden: Bool = false
 
         private(set) var primaryContentView: NavigationBarContentView?
         private(set) var secondaryContentView: NavigationBarContentView?
@@ -1186,6 +1188,25 @@ public final class NavigationBarComponent: Component {
                     trailingBackgroundContainer?.removeFromSuperview()
                 })
             }
+
+            // MARK: Swiftgram
+            // The classic navigation bar of the Old Design setting draws flat buttons and a title: the capsules
+            // keep their content (back button, title, right buttons) but lose their glass. A bar that draws no
+            // background of its own (over a photo or a profile cover) keeps its glass, so its controls stay legible.
+            let drawsBarBackground = (component.theme.edgeEffectColor?.alpha ?? 1.0) != 0.0
+            let hidesCapsuleGlass = SGSimpleSettings.shared.oldDesign && drawsBarBackground
+            if hidesCapsuleGlass || self.isClassicGlassHidden {
+                self.isClassicGlassHidden = hidesCapsuleGlass
+                self.leftButtonsBackgroundContainer?.isGlassHidden = hidesCapsuleGlass
+                for pill in self.rightPills {
+                    pill.background?.isGlassHidden = hidesCapsuleGlass
+                }
+                self.columnBackBackgroundContainer?.isGlassHidden = hidesCapsuleGlass
+                self.columnButtonsBackgroundContainer?.isGlassHidden = hidesCapsuleGlass
+                self.columnTrailingBackgroundContainer?.isGlassHidden = hidesCapsuleGlass
+                // `underButtonsView` hosts the chat list's stories row, not glass: it stays visible.
+            }
+            //
         }
     }
 

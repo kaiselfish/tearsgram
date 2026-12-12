@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import SwiftSignalKit
+import SGSimpleSettings // MARK: Swiftgram
 import AsyncDisplayKit
 import Display
 import AppBundle
@@ -216,6 +217,9 @@ public final class SearchBarPlaceholderContentView: UIView {
         }
         
         let height = params.constrainedSize.height * params.expansionProgress
+        // MARK: Swiftgram
+        let isOldDesign = SGSimpleSettings.shared.oldDesign
+        //
         
         let _ = labelApply()
         let _ = plainLabelApply()
@@ -303,6 +307,12 @@ public final class SearchBarPlaceholderContentView: UIView {
         if params.isActive || params.displayGlassBackgroundWhenInactive {
             plainBackgroundAlpha = 0.0
         }
+        // MARK: Swiftgram
+        if isOldDesign {
+            // The classic search field is a flat capsule: its plain fill stays, the glass does not.
+            plainBackgroundAlpha = outerAlpha
+        }
+        //
         if self.plainBackgroundView.alpha != plainBackgroundAlpha {
             if !transition.isAnimated {
                 self.plainBackgroundView.layer.removeAnimation(forKey: "opacity")
@@ -320,7 +330,7 @@ public final class SearchBarPlaceholderContentView: UIView {
                 self.plainBackgroundView.layer.removeAnimation(forKey: "position")
                 self.plainBackgroundView.layer.removeAnimation(forKey: "bounds")
             }
-            transition.updateFrame(view: self.plainBackgroundView, frame: CGRect(origin: CGPoint(), size: CGSize(width: params.constrainedSize.width, height: height)))
+            transition.updateFrame(view: self.plainBackgroundView, frame: backgroundFrame)
         }
         
         if let glassBackgroundView = self.glassBackgroundView {
@@ -343,6 +353,14 @@ public final class SearchBarPlaceholderContentView: UIView {
             if !params.isActive && !params.displayGlassBackgroundWhenInactive {
                 backgroundAlpha = 0.0
             }
+            // MARK: Swiftgram
+            if isOldDesign {
+                backgroundAlpha = 0.0
+                glassBackgroundView.isGlassHidden = true
+            } else {
+                glassBackgroundView.isGlassHidden = false
+            }
+            //
             ComponentTransition(transition).setAlpha(view: backgroundAlphaView, alpha: backgroundAlpha)
             let isDark = params.backgroundColor.hsb.b < 0.5
             if params.isActive || params.displayGlassBackgroundWhenInactive {
@@ -396,6 +414,11 @@ public final class SearchBarPlaceholderContentView: UIView {
                 
                 close.icon.tintColor = params.controlColor
                 
+                // MARK: Swiftgram
+                close.background.isGlassHidden = isOldDesign
+                close.background.classicFillColor = isOldDesign ? params.foregroundColor : nil
+                //
+
                 transition.setPosition(view: close.background, position: closeFrame.center)
                 transition.setBounds(view: close.background, bounds: CGRect(origin: CGPoint(), size: closeFrame.size))
                 transition.setScale(view: close.background, scale: 1.0)

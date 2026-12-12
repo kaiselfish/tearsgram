@@ -7,6 +7,8 @@
 "Settings.Tabs.SearchButton" = "Search Button";
 "Settings.Tabs.WideTabBar" = "Wide Tab bar";
 "Settings.Tabs.WideTabBar.Notice" = "Keeps the full width of Tab bar when some tabs are hidden.";
+"Settings.Tabs.OldDesign" = "Old Design";
+"Settings.Tabs.OldDesign.Notice" = "Returns the classic bottom tab bar and the pre-Liquid Glass look. The app changes appearance after a restart.";
 
 "Settings.Folders.BottomTab" = "Folders at Bottom";
 "Settings.Folders.BottomTabStyle" = "Bottom Folders Style";

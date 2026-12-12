@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import SGSimpleSettings // MARK: Swiftgram
 import Display
 import AsyncDisplayKit
 import TelegramCore
@@ -236,6 +237,16 @@ private final class ChannelDiscussionSearchNavigationContentNode: NavigationBarC
         let backgroundFrame = CGRect(origin: CGPoint(x: leftInset + 16.0, y: 6.0), size: CGSize(width: size.width - 16.0 * 2.0 - leftInset - rightInset - 44.0 - 8.0, height: 44.0))
         let closeFrame = CGRect(origin: CGPoint(x: size.width - 16.0 - rightInset - 44.0, y: backgroundFrame.minY), size: CGSize(width: 44.0, height: 44.0))
         
+        // MARK: Swiftgram
+        // The classic design keeps the search field and its close button as flat capsules instead of glass.
+        let isOldDesign = SGSimpleSettings.shared.oldDesign
+        let classicFillColor = self.theme.rootController.navigationSearchBar.inputFillColor
+        self.backgroundView.classicFillColor = isOldDesign ? classicFillColor : nil
+        self.backgroundView.isGlassHidden = isOldDesign
+        self.close.background.classicFillColor = isOldDesign ? classicFillColor : nil
+        self.close.background.isGlassHidden = isOldDesign
+        //
+
         transition.setFrame(view: self.backgroundContainer, frame: CGRect(origin: CGPoint(), size: size))
         self.backgroundContainer.update(size: size, isDark: self.theme.overallDarkAppearance, transition: transition)
         

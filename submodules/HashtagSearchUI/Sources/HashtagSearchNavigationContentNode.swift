@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import AsyncDisplayKit
+import SGSimpleSettings // MARK: Swiftgram
 import Display
 import TelegramCore
 import TelegramPresentationData
@@ -212,6 +213,12 @@ final class HashtagSearchNavigationContentNode: NavigationBarContentNode {
             self.tabsBackgroundContainer.update(size: tabSelectorFrame.size, isDark: self.theme.overallDarkAppearance, transition: ComponentTransition(transition))
             
             transition.updateFrame(view: self.tabsBackgroundView, frame: CGRect(origin: CGPoint(), size: tabSelectorFrame.size))
+            // MARK: Swiftgram
+            // The classic design draws the tab selector as a flat capsule instead of glass.
+            let isOldDesign = SGSimpleSettings.shared.oldDesign
+            self.tabsBackgroundView.isGlassHidden = isOldDesign
+            self.tabsBackgroundView.classicFillColor = isOldDesign ? self.theme.rootController.navigationSearchBar.inputFillColor : nil
+            //
             self.tabsBackgroundView.update(size: tabSelectorFrame.size, cornerRadius: tabSelectorFrame.height * 0.5, isDark: self.theme.overallDarkAppearance, tintColor: .init(kind: .panel), transition: ComponentTransition(transition))
             
             if let tabSelectorView = self.tabSelector.view as? HorizontalTabsComponent.View {
