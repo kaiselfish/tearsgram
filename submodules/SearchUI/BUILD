@@ -20,6 +20,7 @@ swift_library(
         "//submodules/Components/ComponentDisplayAdapters",
         "//submodules/AppBundle",
         "//submodules/ActivityIndicator",
+        "//Swiftgram/SGSimpleSettings",
     ],
     visibility = [
         "//visibility:public",

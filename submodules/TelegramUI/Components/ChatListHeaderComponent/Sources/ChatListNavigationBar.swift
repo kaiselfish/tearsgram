@@ -13,6 +13,7 @@ import EdgeEffect
 import GlassBackgroundComponent
 import SideColumnLayout
 import NavigationBarComponent
+import SGSimpleSettings // MARK: Swiftgram
 
 private func searchScrollHeightValue() -> CGFloat {
     return 54.0
@@ -236,6 +237,12 @@ public final class ChatListNavigationBar: Component {
 
     public final class View: UIView {
         private let edgeEffectView: EdgeEffectView
+        // MARK: Swiftgram
+        /// The classic 11.14 header: a blurred bar with a separator, in place of the edge effect while the Old
+        /// Design setting is on.
+        private let classicBackgroundView: BlurredBackgroundView
+        private let classicSeparatorLayer: SimpleLayer
+        //
 
         // Layout remains in navigation bar coordinates when this view is hosted externally.
         public var edgeEffectBackgroundView: UIView {
@@ -307,6 +314,12 @@ public final class ChatListNavigationBar: Component {
         override public init(frame: CGRect) {
             self.edgeEffectView = EdgeEffectView()
             
+            self.classicBackgroundView = BlurredBackgroundView(color: .clear, enableBlur: true)
+            self.classicBackgroundView.isUserInteractionEnabled = false
+            self.classicBackgroundView.isHidden = true
+            self.classicSeparatorLayer = SimpleLayer()
+            self.classicSeparatorLayer.isHidden = true
+            
             self.headerBackgroundContainer = SparseContainerView()
             self.headerBackgroundContainer.layer.anchorPoint = CGPoint()
             
@@ -317,6 +330,8 @@ public final class ChatListNavigationBar: Component {
             
             self.addSubview(self.contentView)
             self.contentView.addSubview(self.edgeEffectView)
+            self.contentView.insertSubview(self.classicBackgroundView, at: 0)
+            self.contentView.layer.addSublayer(self.classicSeparatorLayer)
             self.contentView.addSubview(self.bottomContentsContainer)
 
             self.glassHold.changed = { [weak self] in
@@ -482,6 +497,19 @@ public final class ChatListNavigationBar: Component {
             self.clippedScrollOffset = clippedScrollOffset
             
             let visibleSize = CGSize(width: currentLayout.size.width, height: max(0.0, currentLayout.size.height - clippedScrollOffset))
+            
+            // MARK: Swiftgram
+            // Old Design: the header is the classic blurred bar ending at the visible height, with its separator.
+            if SGSimpleSettings.shared.oldDesign {
+                let backgroundTransition = transition.containedViewLayoutTransition
+                let backgroundSize = CGSize(width: visibleSize.width, height: visibleSize.height)
+                self.classicBackgroundView.updateColor(color: component.theme.rootController.navigationBar.blurredBackgroundColor, transition: backgroundTransition)
+                transition.setFrame(view: self.classicBackgroundView, frame: CGRect(origin: CGPoint(), size: backgroundSize))
+                self.classicBackgroundView.update(size: backgroundSize, cornerRadius: 0.0, transition: backgroundTransition)
+                self.classicSeparatorLayer.backgroundColor = component.theme.rootController.navigationBar.separatorColor.cgColor
+                transition.setFrameWithAdditivePosition(layer: self.classicSeparatorLayer, frame: CGRect(origin: CGPoint(x: 0.0, y: visibleSize.height - UIScreenPixel), size: CGSize(width: visibleSize.width, height: UIScreenPixel)))
+            }
+            //
             
             let previousHeight = self.currentHeight
 
@@ -1037,13 +1065,32 @@ public final class ChatListNavigationBar: Component {
             
             self.updateEdgeEffectColor(transition: transition)
             
-            self.edgeEffectView.isHidden = !component.hasEdgeEffect
-
+            // MARK: Swiftgram
+            // Old Design draws the classic blurred header in place of the glass edge effect.
+            let isOldDesign = SGSimpleSettings.shared.oldDesign
+            self.edgeEffectView.isHidden = !component.hasEdgeEffect || isOldDesign
+            self.classicBackgroundView.isHidden = !isOldDesign
+            self.classicSeparatorLayer.isHidden = !isOldDesign
+            if isOldDesign {
+                let backgroundTransition = transition.containedViewLayoutTransition
+                self.classicBackgroundView.updateColor(color: component.theme.rootController.navigationBar.blurredBackgroundColor, transition: backgroundTransition)
+                self.classicSeparatorLayer.backgroundColor = component.theme.rootController.navigationBar.separatorColor.cgColor
+            }
+            //
+            
             if self.isContentLifted {
                 self.transitionContentFrameUpdated?(CGRect(origin: CGPoint(), size: size))
             } else {
                 self.contentView.frame = CGRect(origin: CGPoint(), size: size)
             }
+            
+            // MARK: Swiftgram
+            if isOldDesign && !self.isContentLifted {
+                transition.setFrame(view: self.classicBackgroundView, frame: CGRect(origin: CGPoint(), size: size))
+                self.classicBackgroundView.update(size: size, cornerRadius: 0.0, transition: transition.containedViewLayoutTransition)
+                transition.setFrame(layer: self.classicSeparatorLayer, frame: CGRect(origin: CGPoint(x: 0.0, y: size.height - UIScreenPixel), size: CGSize(width: size.width, height: UIScreenPixel)))
+            }
+            //
             
             return size
         }
