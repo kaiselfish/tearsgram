@@ -12,6 +12,7 @@ import ComponentDisplayAdapters
 import TabBarComponent
 import TabBarLayout
 import GlassControls
+import LottieSettings
 
 final class TabBarControllerNode: ASDisplayNode {
     private struct Params: Equatable {
@@ -66,6 +67,11 @@ final class TabBarControllerNode: ASDisplayNode {
     
     private let tabBarView = ComponentView<Empty>()
     
+    // MARK: Swiftgram
+    /// The classic bar, hosted instead of `tabBarView` while the Old Design setting is on.
+    private var legacyTabBarNode: TabBarNode?
+    //
+    
     private let disabledOverlayNode: ASDisplayNode
     private var toolbar: ComponentView<Empty>?
     private let toolbarActionSelected: (ToolbarActionOption) -> Void
@@ -103,6 +109,9 @@ final class TabBarControllerNode: ASDisplayNode {
             }
             if let tabBarView = self.tabBarView.view {
                 self.view.bringSubviewToFront(tabBarView)
+            }
+            if let legacyTabBarNode = self.legacyTabBarNode {
+                self.view.bringSubviewToFront(legacyTabBarNode.view)
             }
         }
         
@@ -194,6 +203,7 @@ final class TabBarControllerNode: ASDisplayNode {
         self.theme = theme
         self.backgroundColor = theme.list.plainBackgroundColor
         
+        self.legacyTabBarNode?.updateTheme(theme)
         self.disabledOverlayNode.backgroundColor = theme.rootController.tabBar.backgroundColor.withAlphaComponent(0.5)
         self.requestUpdate()
     }
@@ -298,7 +308,12 @@ final class TabBarControllerNode: ASDisplayNode {
         if self.tabBarView.view == nil {
             tabBarTransition = .immediate
         }
-        let tabBarSize = self.tabBarView.update(
+        let tabBarSize: CGSize
+        if isLegacy {
+            // MARK: Swiftgram Old Design
+            tabBarSize = self.updateLegacyTabBar(params: params, transition: transition)
+        } else {
+        tabBarSize = self.tabBarView.update(
             transition: tabBarTransition,
             component: AnyComponent(TabBarComponent(
                 theme: self.theme,
@@ -362,6 +377,7 @@ final class TabBarControllerNode: ASDisplayNode {
             environment: {},
             containerSize: sidePlacement?.frame.size ?? CGSize(width: params.layout.size.width - sideInset * 2.0, height: 100.0)
         )
+        }
         let tabBarFrame: CGRect
         if let sidePlacement {
             tabBarFrame = self.tabBarHidden ? sidePlacement.hiddenFrame(containerWidth: params.layout.size.width) : sidePlacement.frame
@@ -371,7 +387,13 @@ final class TabBarControllerNode: ASDisplayNode {
             tabBarFrame = CGRect(origin: CGPoint(x: floor((params.layout.size.width - tabBarSize.width) * 0.5), y: params.layout.size.height - (self.tabBarHidden ? 0.0 : (tabBarSize.height + tabBarBottomInset))), size: tabBarSize)
         }
         
-        if let tabBarComponentView = self.tabBarView.view {
+        if isLegacy {
+            // MARK: Swiftgram Old Design
+            if let legacyTabBarNode = self.legacyTabBarNode {
+                tabBarFrameTransition.updateFrame(node: legacyTabBarNode, frame: tabBarFrame)
+                transition.updateAlpha(node: legacyTabBarNode, alpha: params.toolbar == nil ? 1.0 : 0.0)
+            }
+        } else if let tabBarComponentView = self.tabBarView.view {
             if tabBarComponentView.superview == nil {
                 self.view.addSubview(tabBarComponentView)
             }
@@ -493,7 +515,48 @@ final class TabBarControllerNode: ASDisplayNode {
         return params.layout.size.height - tabBarFrame.minY
     }
     
+    // MARK: Swiftgram
+    /// Lays the classic 11.14 bar out and returns the size its frame takes: the bar is flush with the window's
+    /// bottom edge and covers the safe area itself.
+    private func updateLegacyTabBar(params: Params, transition: ContainedViewLayoutTransition) -> CGSize {
+        let node: TabBarNode
+        if let current = self.legacyTabBarNode {
+            node = current
+        } else {
+            node = TabBarNode(theme: self.theme, itemSelected: { [weak self] index, longTap, itemNodes in
+                guard let self else {
+                    return
+                }
+                self.itemSelected(index, longTap, itemNodes)
+            }, contextAction: { _, _, _ in
+            }, swipeAction: { _, _ in
+            }, lottieSettings: .noAccountFallback)
+            node.tabBarItems = self.tabBarItems
+            node.selectedIndex = self.selectedIndex
+            self.legacyTabBarNode = node
+            self.addSubnode(node)
+        }
+        if node.tabBarItems.count != self.tabBarItems.count || !zip(node.tabBarItems, self.tabBarItems).allSatisfy({ $0.0.item === $0.1.item }) {
+            node.tabBarItems = self.tabBarItems
+        }
+        if node.selectedIndex != self.selectedIndex {
+            node.selectedIndex = self.selectedIndex
+        }
+        let bottomInset = params.layout.insets(options: []).bottom
+        let height: CGFloat = (params.layout.safeInsets.left.isZero ? 49.0 : 34.0) + bottomInset
+        let size = CGSize(width: params.layout.size.width, height: height)
+        node.updateLayout(size: size, leftInset: params.layout.safeInsets.left, rightInset: params.layout.safeInsets.right, additionalSideInsets: params.layout.additionalInsets, bottomInset: bottomInset, transition: transition)
+        return size
+    }
+    //
+    
     func frameForControllerTab(at index: Int) -> CGRect? {
+        if let legacyTabBarNode = self.legacyTabBarNode {
+            guard let itemFrame = legacyTabBarNode.frameForControllerTab(at: index) else {
+                return nil
+            }
+            return self.view.convert(itemFrame, from: legacyTabBarNode.view)
+        }
         guard let tabBarView = self.tabBarView.view as? TabBarComponent.View else {
             return nil
         }
@@ -504,6 +567,9 @@ final class TabBarControllerNode: ASDisplayNode {
     }
     
     func isPointInsideContentArea(point: CGPoint) -> Bool {
+        if let legacyTabBarNode = self.legacyTabBarNode {
+            return point.y < legacyTabBarNode.frame.minY
+        }
         guard let tabBarView = self.tabBarView.view else {
             return false
         }
