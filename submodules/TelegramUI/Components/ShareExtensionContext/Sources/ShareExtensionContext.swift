@@ -1,6 +1,7 @@
 import UIKit
 import AsyncDisplayKit
 import Display
+import SGSimpleSettings
 import TelegramCore
 import PasscodeCore
 import SwiftSignalKit
@@ -168,11 +169,20 @@ public class ShareRootControllerImpl {
         self.initializationData = initializationData
         self.getExtensionContext = getExtensionContext
         
+        let isOldDesign = SGSimpleSettings.shared.oldDesign
         defaultNavigationBarImpl = { presentationData in
+            if isOldDesign {
+                return ClassicNavigationBar(presentationData: presentationData)
+            }
             return NavigationBarNode(presentationData: presentationData)
         }
-        defaultNavigationBarTransitionRenderer = { bottom, top in
-            return makeNavigationBarTransitionRenderer(bottom: bottom, top: top)
+        if isOldDesign {
+            // MARK: Old Design
+            defaultNavigationBarTransitionRenderer = nil
+        } else {
+            defaultNavigationBarTransitionRenderer = { bottom, top in
+                return makeNavigationBarTransitionRenderer(bottom: bottom, top: top)
+            }
         }
         makeContextControllerImpl = { context, presentationData, configuration, recognizer, gesture, workaroundUseLegacyImplementation, disableScreenshots, hideReactionPanelTail in
             return ContextControllerImpl(

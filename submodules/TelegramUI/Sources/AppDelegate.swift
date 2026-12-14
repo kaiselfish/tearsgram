@@ -382,11 +382,20 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         
         let launchStartTime = CFAbsoluteTimeGetCurrent()
         
+        let isOldDesign = SGSimpleSettings.shared.oldDesign
         defaultNavigationBarImpl = { presentationData in
+            if isOldDesign {
+                return ClassicNavigationBar(presentationData: presentationData)
+            }
             return NavigationBarNode(presentationData: presentationData)
         }
-        defaultNavigationBarTransitionRenderer = { bottom, top in
-            return makeNavigationBarTransitionRenderer(bottom: bottom, top: top)
+        if isOldDesign {
+            // MARK: Old Design
+            defaultNavigationBarTransitionRenderer = nil
+        } else {
+            defaultNavigationBarTransitionRenderer = { bottom, top in
+                return makeNavigationBarTransitionRenderer(bottom: bottom, top: top)
+            }
         }
         defaultNavigationExpansionRenderer = { source, destination, operation in
             return NavigationExpansionRendererImpl.make(source: source, destination: destination, operation: operation)
