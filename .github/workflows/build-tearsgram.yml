@@ -32,6 +32,8 @@ env:
 
 concurrency:
   group: tearsgram-${{ github.ref }}
+  # A push that lands while a build is queued replaces it, so the newest commit is
+  # the one that gets compiled instead of a stale one.
   cancel-in-progress: true
 
 jobs:
