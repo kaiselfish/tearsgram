@@ -22,6 +22,7 @@ import MultiAnimationRenderer
 import ComponentDisplayAdapters
 import GlassBackgroundComponent
 import AnimatedTextComponent
+import SGSimpleSettings // MARK: Swiftgram
 
 private let titleFont = Font.with(size: 17.0, design: .regular, weight: .semibold, traits: [.monospacedNumbers])
 private let subtitleFont = Font.regular(13.0)
@@ -1104,6 +1105,10 @@ public final class ChatTitleView: UIView, NavigationBarTitleView {
         }
         backgroundFrame = backgroundFrame.insetBy(dx: -12.0, dy: 0.0)
         let componentTransition = ComponentTransition(transition)
+        // MARK: Swiftgram
+        // Old Design: the 11.14 header had no glass capsule behind the title, just the bar's own blur.
+        self.backgroundView.isHidden = SGSimpleSettings.shared.oldDesign
+        //
         componentTransition.setFrame(view: self.backgroundView, frame: backgroundFrame)
         self.backgroundView.update(size: backgroundFrame.size, cornerRadius: backgroundFrame.height * 0.5, isDark: self.theme.overallDarkAppearance, tintColor: .init(kind: .panel), isInteractive: false, transition: componentTransition)
         
