@@ -63,6 +63,26 @@ jobs:
           xcodebuild -version
           echo "hosted macOS runners are reachable"
 
+  # The Xcode 27 image is the one that never arrives, so ask for it directly and
+  # for the label the changelog documented alongside it.
+  probe-xcode27:
+    runs-on: xcode-27
+    timeout-minutes: 5
+    steps:
+      - name: Report that the Xcode 27 runner was acquired
+        run: |
+          sw_vers
+          xcodebuild -version
+
+  probe-macos27:
+    runs-on: macos-27
+    timeout-minutes: 5
+    steps:
+      - name: Report that the macOS 27 runner was acquired
+        run: |
+          sw_vers
+          xcodebuild -version
+
   build:
     runs-on: xcode-27
     timeout-minutes: 180
