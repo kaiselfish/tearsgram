@@ -59,6 +59,7 @@ import MetalEngine
 import RecaptchaEnterprise
 import NavigationBarNode
 import NavigationBarComponent
+import GlassBackgroundComponent
 import NavigationExpansionTransition
 import ContextUI
 import ContextControllerImpl
@@ -392,6 +393,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         if isOldDesign {
             // MARK: Old Design
             defaultNavigationBarTransitionRenderer = nil
+            // The 11.14 look predates Liquid Glass: every glass surface falls back to the
+            // custom backdrop blur instead of the iOS 26 material.
+            GlassBackgroundView.useCustomGlassImpl = true
         } else {
             defaultNavigationBarTransitionRenderer = { bottom, top in
                 return makeNavigationBarTransitionRenderer(bottom: bottom, top: top)
