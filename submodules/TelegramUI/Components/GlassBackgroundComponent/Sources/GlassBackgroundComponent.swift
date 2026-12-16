@@ -504,6 +504,11 @@ public class GlassBackgroundView: UIView {
     private var glassHighlightRecognizer: GlassHighlightGestureRecognizer?
     
     private var nativeView: UIVisualEffectView?
+    // MARK: Swiftgram
+    /// The native glass effect taken out while `isGlassHidden` is set: iOS 26's glass lives in the effect itself,
+    /// and its content (`contentView`) must stay visible, so the effect is cleared and put back on unhide.
+    private var hiddenNativeViewEffect: UIVisualEffect?
+    //
     private var nativeViewClippingContext: ClippingShapeContext?
     private let nativeParamsView: EffectSettingsContainerView?
 
@@ -575,6 +580,19 @@ public class GlassBackgroundView: UIView {
         self.shadowView?.isHidden = self.isGlassHidden
         self.legacyHighlightContainerView?.isHidden = self.isGlassHidden
         // MARK: Swiftgram
+        // The glass of iOS 26 is the effect view itself; its content (the icons) lives in its `contentView`,
+        // so the effect — not the view — is what goes away.
+        if let nativeView = self.nativeView {
+            if self.isGlassHidden {
+                if self.hiddenNativeViewEffect == nil {
+                    self.hiddenNativeViewEffect = nativeView.effect
+                    nativeView.effect = nil
+                }
+            } else if let effect = self.hiddenNativeViewEffect {
+                self.hiddenNativeViewEffect = nil
+                nativeView.effect = effect
+            }
+        }
         self.classicFillView.isHidden = !(self.isGlassHidden && self.classicFillColor != nil)
         //
     }

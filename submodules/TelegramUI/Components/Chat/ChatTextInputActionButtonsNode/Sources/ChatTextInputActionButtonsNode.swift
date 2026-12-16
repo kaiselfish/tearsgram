@@ -18,6 +18,7 @@ import AnimatedCountLabelNode
 import GlassBackgroundComponent
 import ComponentDisplayAdapters
 import StarsParticleEffect
+import SGSimpleSettings // MARK: Swiftgram
 
 private final class EffectBadgeView: UIView {
     private let context: AccountContext
@@ -378,6 +379,10 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
         // does not follow its view's alpha (the panel's fade-out leaves it on screen, under the translucent blob), so
         // it is dissolved through the glass itself.
         let isRecording = interfaceState.inputTextPanelState.mediaRecordingState != nil
+        // MARK: Swiftgram
+        self.micButtonBackgroundView.isGlassHidden = SGSimpleSettings.shared.oldDesign
+        self.micButtonBackgroundView.classicFillColor = SGSimpleSettings.shared.oldDesign ? interfaceState.theme.chat.inputPanel.actionControlFillColor : nil
+        //
         self.micButtonBackgroundView.update(size: size, cornerRadius: size.height * 0.5, isDark:  interfaceState.theme.overallDarkAppearance, tintColor: defaultGlassTintColor, isInteractive: true, isVisible: !isRecording, transition: ComponentTransition(transition))
         
         transition.updatePosition(layer: self.micButton.layer, position: CGRect(origin: CGPoint(), size: size).center)
@@ -536,6 +541,10 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
         
         transition.updateFrame(view: self.expandMediaInputButton, frame: CGRect(origin: CGPoint(), size: size))
         transition.updateFrame(view: self.expandMediaInputButtonBackgroundView, frame: CGRect(origin: CGPoint(), size: size))
+        // MARK: Swiftgram
+        self.expandMediaInputButtonBackgroundView.isGlassHidden = SGSimpleSettings.shared.oldDesign
+        self.expandMediaInputButtonBackgroundView.classicFillColor = SGSimpleSettings.shared.oldDesign ? interfaceState.theme.chat.inputPanel.actionControlFillColor : nil
+        //
         self.expandMediaInputButtonBackgroundView.update(size: size, cornerRadius: size.height * 0.5, isDark: interfaceState.theme.overallDarkAppearance, tintColor: defaultGlassTintColor, isInteractive: true, transition: ComponentTransition(transition))
         if let image = self.expandMediaInputButtonIcon.image {
             let expandIconFrame = CGRect(origin: CGPoint(x: floor((size.width - image.size.width) * 0.5), y: floor((size.height - image.size.height) * 0.5)), size: image.size)

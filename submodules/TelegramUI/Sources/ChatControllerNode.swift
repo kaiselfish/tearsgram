@@ -257,6 +257,10 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     private let inputPanelOverlayNode: SparseNode
     private let inputPanelClippingNode: SparseNode
     let inputPanelBackgroundNode: NavigationBackgroundNode
+    // MARK: Swiftgram
+    /// The classic 11.14 hairline along the top edge of the composer bar.
+    private let classicInputPanelSeparatorNode: ASDisplayNode
+    //
     
     private var intrinsicInputPanelBackgroundNodeSize: CGSize?
     private var inputPanelBottomBackgroundSeparatorBaseOffset: CGFloat = 0.0
@@ -831,16 +835,33 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         self.inputPanelOverlayNode = SparseNode()
         self.inputPanelClippingNode = SparseNode()
         
+        // MARK: Swiftgram
+        let isOldDesign = SGSimpleSettings.shared.oldDesign
+        let usesPlainInputSeparator: Bool
         if case let .color(color) = self.chatPresentationInterfaceState.chatWallpaper, UIColor(rgb: color).isEqual(self.chatPresentationInterfaceState.theme.chat.inputPanel.panelBackgroundColorNoWallpaper) {
-            self.inputPanelBackgroundNode = NavigationBackgroundNode(color: .clear)
-            self.usePlainInputSeparator = true
+            usesPlainInputSeparator = true
+        } else {
+            usesPlainInputSeparator = false
+        }
+        if isOldDesign {
+            self.inputPanelBackgroundNode = NavigationBackgroundNode(color: usesPlainInputSeparator ? self.chatPresentationInterfaceState.theme.chat.inputPanel.panelBackgroundColorNoWallpaper : self.chatPresentationInterfaceState.theme.chat.inputPanel.panelBackgroundColor)
         } else {
             self.inputPanelBackgroundNode = NavigationBackgroundNode(color: .clear)
-            self.usePlainInputSeparator = false
+        }
+        self.usePlainInputSeparator = usesPlainInputSeparator
+        if !usesPlainInputSeparator {
             self.plainInputSeparatorAlpha = nil
         }
+        //
         self.inputPanelBackgroundNode.isUserInteractionEnabled = false
         
+        // MARK: Swiftgram
+        self.classicInputPanelSeparatorNode = ASDisplayNode()
+        self.classicInputPanelSeparatorNode.backgroundColor = self.chatPresentationInterfaceState.theme.chat.inputPanel.panelSeparatorColor
+        self.classicInputPanelSeparatorNode.isLayerBacked = true
+        self.classicInputPanelSeparatorNode.isHidden = !isOldDesign
+        self.inputPanelBackgroundNode.addSubnode(self.classicInputPanelSeparatorNode)
+        //
         self.navigateButtons = ChatHistoryNavigationButtons(theme: self.chatPresentationInterfaceState.theme, preferClearGlass: self.chatPresentationInterfaceState.preferredGlassType == .clear, dateTimeFormat: self.chatPresentationInterfaceState.dateTimeFormat, backgroundNode: self.backgroundNode, isChatRotated: historyNodeRotated)
         self.navigateButtons.accessibilityElementsHidden = true
         
@@ -2778,6 +2799,12 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         transition.updatePosition(node: self.inputPanelOverlayNode, position: CGRect(origin: apparentInputBackgroundFrame.origin, size: layout.size).center, beginWithCurrentState: true)
         transition.updateBounds(node: self.inputPanelOverlayNode, bounds: CGRect(origin: CGPoint(x: 0.0, y: apparentInputBackgroundFrame.origin.y), size: layout.size), beginWithCurrentState: true)
         transition.updateFrame(node: self.inputPanelBackgroundNode, frame: apparentInputBackgroundFrame, beginWithCurrentState: true)
+        // MARK: Swiftgram
+        if SGSimpleSettings.shared.oldDesign {
+            self.inputPanelBackgroundNode.update(size: apparentInputBackgroundFrame.size, transition: transition)
+            transition.updateFrame(node: self.classicInputPanelSeparatorNode, frame: CGRect(origin: CGPoint(), size: CGSize(width: apparentInputBackgroundFrame.size.width, height: UIScreenPixel)))
+        }
+        //
         
         if let headerPanelsComponentView = self.headerPanelsView?.view, let headerPanelsSize {
             sidePanelTopInset += 8.0
@@ -3797,12 +3824,24 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
             self.navigateButtons.update(theme: chatPresentationInterfaceState.theme, preferClearGlass: chatPresentationInterfaceState.preferredGlassType == .clear, dateTimeFormat: chatPresentationInterfaceState.dateTimeFormat, backgroundNode: self.backgroundNode)
             
             if themeUpdated {
-                if case let .color(color) = self.chatPresentationInterfaceState.chatWallpaper, UIColor(rgb: color).isEqual(self.chatPresentationInterfaceState.theme.chat.inputPanel.panelBackgroundColorNoWallpaper) {
+                // MARK: Swiftgram
+                if SGSimpleSettings.shared.oldDesign {
+                    if case let .color(color) = self.chatPresentationInterfaceState.chatWallpaper, UIColor(rgb: color).isEqual(self.chatPresentationInterfaceState.theme.chat.inputPanel.panelBackgroundColorNoWallpaper) {
+                        self.inputPanelBackgroundNode.updateColor(color: self.chatPresentationInterfaceState.theme.chat.inputPanel.panelBackgroundColorNoWallpaper, transition: .immediate)
+                        self.usePlainInputSeparator = true
+                    } else {
+                        self.inputPanelBackgroundNode.updateColor(color: self.chatPresentationInterfaceState.theme.chat.inputPanel.panelBackgroundColor, transition: .immediate)
+                        self.usePlainInputSeparator = false
+                        self.plainInputSeparatorAlpha = nil
+                    }
+                    self.classicInputPanelSeparatorNode.backgroundColor = self.chatPresentationInterfaceState.theme.chat.inputPanel.panelSeparatorColor
+                } else if case let .color(color) = self.chatPresentationInterfaceState.chatWallpaper, UIColor(rgb: color).isEqual(self.chatPresentationInterfaceState.theme.chat.inputPanel.panelBackgroundColorNoWallpaper) {
                     self.usePlainInputSeparator = true
                 } else {
                     self.usePlainInputSeparator = false
                     self.plainInputSeparatorAlpha = nil
                 }
+                //
                                 
                 self.updatePlainInputSeparator(transition: .immediate)
 
