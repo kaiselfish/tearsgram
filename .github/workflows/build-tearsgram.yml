@@ -160,6 +160,8 @@ jobs:
       - name: Compile iPhone IPA
         id: compile-ipa
         if: env.BUILD_IPA == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           python3 mod-tools/prepare-mod-icon.py 2>&1 | tee "$RUNNER_TEMP/icon-prep.log"
@@ -172,16 +174,23 @@ jobs:
             --codesigningInformationPath=build-system/fake-codesigning \
             --buildNumber="$GITHUB_RUN_NUMBER" \
             --configuration=release_arm64 2>&1 | tee "$RUNNER_TEMP/compile.log"
-          exit "${PIPESTATUS[0]}"
+          status="${PIPESTATUS[0]}"
+          # Publish from inside the failing step: a job that fails a step is sometimes
+          # aborted as "cancelled" before the later `if: failure()` step gets to run,
+          # which is exactly how a failed build ended up without any diagnostics.
+          if [ "$status" -ne 0 ]; then
+            python3 -u mod-tools/publish-build-log.py || true
+          fi
+          exit "$status"
 
       # Job logs are not readable without repository admin rights, so a failed
       # run publishes the step logs it captured to the `ci-logs` branch, which
       # raw.githubusercontent.com serves without authentication.
       - name: Publish step logs
-        if: failure()
+        if: cancelled() || failure()
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 -u mod-tools/publish-build-log.py
+        run: python3 -u mod-tools/publish-build-log.py || true
 
       - name: Prepare artifact for signing on Windows
         if: env.BUILD_IPA == 'true'

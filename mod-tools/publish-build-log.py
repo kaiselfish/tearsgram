@@ -29,6 +29,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -130,7 +131,7 @@ def ensure_branch(repository: str, token: str) -> str | None:
     return None
 
 
-def put_file(repository: str, token: str, path: str, content: str) -> None:
+def put_file(repository: str, token: str, path: str, content: str) -> bool:
     encoded = base64.b64encode(content.encode("utf-8")).decode("ascii")
     status, payload = request(
         "GET",
@@ -151,6 +152,15 @@ def put_file(repository: str, token: str, path: str, content: str) -> None:
         body,
     )
     print(f"{path}: {status} {payload.get('message', 'ok')}")
+    return 200 <= status < 300
+
+
+def publish_with_api(repository: str, token: str, text: str) -> bool:
+    if ensure_branch(repository, token) is None:
+        return False
+    run_id = os.environ.get("GITHUB_RUN_ID", "unknown")
+    published = put_file(repository, token, "latest.txt", text)
+    return put_file(repository, token, f"log-{run_id}.txt", text) and published
 
 
 def git(*arguments: str, cwd: Path | None = None) -> bool:
@@ -197,21 +207,29 @@ def main() -> int:
         print("GITHUB_TOKEN or GITHUB_REPOSITORY is missing; nothing to publish")
         return 0
 
+    # The build log carries emoji, Cyrillic and ANSI escapes: under a plain C locale
+    # printing it would raise UnicodeEncodeError and the publisher would die before
+    # it wrote anything.
+    try:
+        sys.stdout.reconfigure(errors="replace")
+    except (AttributeError, OSError):
+        pass
+
     logs = read_logs()
     text = build_text(logs)
     print(text[:6000])
 
+    # The API was the publisher that has actually delivered logs from the runner, so
+    # it goes first; git covers a run whose token lives past its API quota.
+    if publish_with_api(repository, token, text):
+        print("published with the REST API")
+        return 0
+    print("API publishing failed; falling back to git")
+
     if publish_with_git(repository, token, text):
         print("published with git")
         return 0
-    print("git publishing failed; falling back to the REST API")
-
-    if ensure_branch(repository, token) is None:
-        return 0
-
-    run_id = os.environ.get("GITHUB_RUN_ID", "unknown")
-    put_file(repository, token, "latest.txt", text)
-    put_file(repository, token, f"log-{run_id}.txt", text)
+    print("could not publish the logs")
     return 0
 
 
