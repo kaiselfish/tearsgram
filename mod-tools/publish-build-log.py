@@ -27,6 +27,8 @@ import base64
 import json
 import os
 import re
+import shutil
+import subprocess
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -151,6 +153,43 @@ def put_file(repository: str, token: str, path: str, content: str) -> None:
     print(f"{path}: {status} {payload.get('message', 'ok')}")
 
 
+def git(*arguments: str, cwd: Path | None = None) -> bool:
+    command = ["git", *arguments]
+    print("+", " ".join(command))
+    try:
+        completed = subprocess.run(command, cwd=None if cwd is None else str(cwd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    except OSError as error:
+        print(f"git failed to start: {error}")
+        return False
+    if completed.stdout:
+        print(completed.stdout[-4000:])
+    return completed.returncode == 0
+
+
+def publish_with_git(repository: str, token: str, text: str) -> bool:
+    """Push the log with git: the REST API is rate limited per IP, and the shared
+    runner addresses often come with no quota left, so a failed run would stay
+    without diagnostics exactly when they are needed."""
+    run_id = os.environ.get("GITHUB_RUN_ID", "unknown")
+    workdir = temp_directory() / "ci-logs-push"
+    shutil.rmtree(workdir, ignore_errors=True)
+    url = f"https://x-access-token:{token}@github.com/{repository}.git"
+
+    cloned = git("clone", "--depth=1", "--branch", BRANCH, url, str(workdir))
+    if not cloned:
+        shutil.rmtree(workdir, ignore_errors=True)
+        if not git("init", str(workdir)) or not git("checkout", "--orphan", BRANCH, cwd=workdir):
+            return False
+        git("remote", "add", "origin", url, cwd=workdir)
+
+    (workdir / "latest.txt").write_text(text, encoding="utf-8")
+    (workdir / f"log-{run_id}.txt").write_text(text, encoding="utf-8")
+    if not git("add", "-A", cwd=workdir):
+        return False
+    git("-c", "user.name=tearsgram-ci", "-c", "user.email=ci@tearsgram.invalid", "commit", "-m", f"ci log for run {run_id}", cwd=workdir)
+    return git("push", url, f"HEAD:refs/heads/{BRANCH}", cwd=workdir)
+
+
 def main() -> int:
     token = os.environ.get("GITHUB_TOKEN", "")
     repository = os.environ.get("GITHUB_REPOSITORY", "")
@@ -162,11 +201,16 @@ def main() -> int:
     text = build_text(logs)
     print(text[:6000])
 
+    if publish_with_git(repository, token, text):
+        print("published with git")
+        return 0
+    print("git publishing failed; falling back to the REST API")
+
     if ensure_branch(repository, token) is None:
         return 0
 
-    put_file(repository, token, "latest.txt", text)
     run_id = os.environ.get("GITHUB_RUN_ID", "unknown")
+    put_file(repository, token, "latest.txt", text)
     put_file(repository, token, f"log-{run_id}.txt", text)
     return 0
 
