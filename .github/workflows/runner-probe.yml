@@ -1,0 +1,40 @@
+name: Runner probe
+
+# The build job has been stuck on "The job was not acquired by Runner of type
+# hosted even after multiple attempts" for every push, with GitHub also noting
+# "Due to capacity constraints, jobs targeting macOS arm64 runners may
+# experience longer queue times." These probes answer, without a 20 minute
+# build, which macOS runner labels this repository can actually get.
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/runner-probe.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The Xcode 27 image, asked for again so its queue state is recorded next to
+  # the larger runner's.
+  probe-xcode-27:
+    runs-on: xcode-27
+    timeout-minutes: 5
+    steps:
+      - name: Report the image
+        run: |
+          sw_vers
+          xcodebuild -version
+
+  # Larger macOS runners are billed per minute and need to be enabled on the
+  # account; if this one starts, the build has a way around the capacity
+  # shortage.
+  probe-xcode-27-xlarge:
+    runs-on: xcode-27-xlarge
+    timeout-minutes: 5
+    steps:
+      - name: Report the image
+        run: |
+          sw_vers
+          xcodebuild -version
