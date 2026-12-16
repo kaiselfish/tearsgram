@@ -1302,6 +1302,6 @@ private extension NavigationBarTheme {
     }
     
     var classicEnableBackgroundBlur: Bool {
-        return self.backgroundColor == nil
+        return true
     }
 }

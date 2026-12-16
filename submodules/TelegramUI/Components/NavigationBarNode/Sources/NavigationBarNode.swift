@@ -68,8 +68,8 @@ public final class NavigationBarNode: ASDisplayNode, NavigationBar, NavigationBa
     private var edgeEffectExtension: CGFloat = 0.0
     private let glassContainer: GlassBackgroundContainerView
     // MARK: Swiftgram
-    /// The flat bar and its bottom hairline of the classic design (the Old Design setting).
-    private let classicBackgroundView = UIView()
+    /// The blurred bar and its bottom hairline of the classic design (the Old Design setting).
+    private let classicBackgroundView = BlurredBackgroundView(color: .clear, enableBlur: true)
     private let classicSeparatorView = UIView()
     //
     /// Advanced by each change of the bar's glass: only the latest change's readaptation runs (`readaptGlass`).
@@ -432,9 +432,10 @@ public final class NavigationBarNode: ASDisplayNode, NavigationBar, NavigationBa
 
             self.classicBackgroundView.isHidden = false
             self.classicSeparatorView.isHidden = false
-            self.classicBackgroundView.backgroundColor = theme.backgroundColor ?? theme.edgeEffectColor ?? .white
+            self.classicBackgroundView.updateColor(color: theme.backgroundColor ?? theme.edgeEffectColor ?? .white, transition: transition)
             self.classicSeparatorView.backgroundColor = theme.separatorColor ?? .clear
             transition.updateFrame(view: self.classicBackgroundView, frame: backgroundFrame)
+            self.classicBackgroundView.update(size: backgroundFrame.size, cornerRadius: 0.0, transition: transition)
             transition.updateFrame(view: self.classicSeparatorView, frame: CGRect(x: 0.0, y: backgroundFrame.maxY - UIScreenPixel, width: size.width, height: UIScreenPixel))
             self.classicBackgroundView.alpha = classicAlpha
             self.classicSeparatorView.alpha = classicAlpha
