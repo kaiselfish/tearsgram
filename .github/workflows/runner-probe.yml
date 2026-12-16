@@ -1,10 +1,12 @@
 name: Runner probe
 
-# The build job has been stuck on "The job was not acquired by Runner of type
-# hosted even after multiple attempts" for every push, with GitHub also noting
-# "Due to capacity constraints, jobs targeting macOS arm64 runners may
-# experience longer queue times." These probes answer, without a 20 minute
-# build, which macOS runner labels this repository can actually get.
+# Every build push has been stuck on "The job was not acquired by Runner of type
+# hosted even after multiple attempts", with GitHub noting "Due to capacity
+# constraints, jobs targeting macOS arm64 runners may experience longer queue
+# times." The Xcode 27 image is the one that never arrives, while a macOS 26
+# runner did start earlier. Xcode 27 itself only needs macOS 26.6, so this probe
+# lists what the macOS 26 image actually has installed: if it carries Xcode 27,
+# the build can move to that image and stop waiting.
 on:
   push:
     branches: [master]
@@ -16,25 +18,13 @@ permissions:
   contents: read
 
 jobs:
-  # The Xcode 27 image, asked for again so its queue state is recorded next to
-  # the larger runner's.
-  probe-xcode-27:
-    runs-on: xcode-27
+  probe-macos-26:
+    runs-on: macos-26
     timeout-minutes: 5
     steps:
-      - name: Report the image
+      - name: Report the installed Xcodes
         run: |
           sw_vers
           xcodebuild -version
-
-  # Larger macOS runners are billed per minute and need to be enabled on the
-  # account; if this one starts, the build has a way around the capacity
-  # shortage.
-  probe-xcode-27-xlarge:
-    runs-on: xcode-27-xlarge
-    timeout-minutes: 5
-    steps:
-      - name: Report the image
-        run: |
-          sw_vers
-          xcodebuild -version
+          ls -1 /Applications | grep -i xcode || true
+          ls -1 /Applications/Xcode_*.app -d 2>/dev/null || true
