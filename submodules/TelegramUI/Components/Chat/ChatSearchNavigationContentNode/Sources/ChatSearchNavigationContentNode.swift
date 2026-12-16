@@ -141,6 +141,10 @@ public final class ChatSearchNavigationContentNode: NavigationBarContentNode {
     }
     
     override public var nominalHeight: CGFloat {
+        // MARK: Swiftgram
+        if SGSimpleSettings.shared.oldDesign {
+            return 54.0
+        }
         return 60.0
     }
     
@@ -155,12 +159,18 @@ public final class ChatSearchNavigationContentNode: NavigationBarContentNode {
         
         let transition = ComponentTransition(transition)
         
-        let backgroundFrame = CGRect(origin: CGPoint(x: leftInset + 16.0, y: 6.0), size: CGSize(width: size.width - 16.0 * 2.0 - leftInset - rightInset - 44.0 - 8.0, height: 44.0))
-        let closeFrame = CGRect(origin: CGPoint(x: size.width - 16.0 - rightInset - 44.0, y: backgroundFrame.minY), size: CGSize(width: 44.0, height: 44.0))
-        
         // MARK: Swiftgram
-        // The classic design keeps the search field and its close button as flat capsules instead of glass.
+        // The classic design keeps the search field and its close button as flat capsules instead of glass,
+        // and has them a little smaller in a 54pt row.
         let isOldDesign = SGSimpleSettings.shared.oldDesign
+        let fieldHeight: CGFloat = isOldDesign ? 36.0 : 44.0
+        let fieldY: CGFloat = isOldDesign ? floor((size.height - fieldHeight) * 0.5) : 6.0
+        //
+
+        let backgroundFrame = CGRect(origin: CGPoint(x: leftInset + 16.0, y: fieldY), size: CGSize(width: size.width - 16.0 * 2.0 - leftInset - rightInset - fieldHeight - 8.0, height: fieldHeight))
+        let closeFrame = CGRect(origin: CGPoint(x: size.width - 16.0 - rightInset - fieldHeight, y: backgroundFrame.minY), size: CGSize(width: fieldHeight, height: fieldHeight))
+
+        // MARK: Swiftgram
         let classicFillColor = self.theme.rootController.navigationSearchBar.inputFillColor
         self.backgroundView.classicFillColor = isOldDesign ? classicFillColor : nil
         self.backgroundView.isGlassHidden = isOldDesign
@@ -208,7 +218,7 @@ public final class ChatSearchNavigationContentNode: NavigationBarContentNode {
         }
         self.iconView.isHidden = self.hasActivity
         
-        let searchBarFrame = CGRect(origin: CGPoint(x: 36.0, y: 0.0), size: CGSize(width: backgroundFrame.width - 36.0 - 4.0, height: 44.0))
+        let searchBarFrame = CGRect(origin: CGPoint(x: 36.0, y: 0.0), size: CGSize(width: backgroundFrame.width - 36.0 - 4.0, height: fieldHeight))
         transition.setFrame(view: self.searchBar.view, frame: searchBarFrame)
         self.searchBar.updateLayout(boundingSize: searchBarFrame.size, leftInset: 0.0, rightInset: 0.0, transition: transition.containedViewLayoutTransition)
         
