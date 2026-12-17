@@ -37,21 +37,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # GitHub has been refusing to hand this repository a macOS runner ("The job was
-  # not acquired by Runner of type hosted even after multiple attempts"), and every
-  # retry spends 15 minutes before saying so. A cheap Linux probe tells a
-  # repository-wide runner problem apart from a macOS one; the macOS jobs that
-  # answered the question are not kept, because they compete with the build for the
-  # same scarce macOS slots.
-  probe:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Report that a hosted runner was acquired
-        run: |
-          uname -a
-          echo "hosted runners are reachable"
-
   build:
     runs-on: xcode-27
     timeout-minutes: 180
