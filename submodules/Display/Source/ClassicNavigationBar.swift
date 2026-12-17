@@ -410,7 +410,10 @@ open class ClassicNavigationBar: ASDisplayNode, NavigationBar {
     }
     
     private func updateBadgeText(text: String?) {
-        let actualText = text ?? ""
+        // MARK: Swiftgram
+        // The classic chat bar keeps the "Back" title next to the arrow. The modern bar replaces it with the pill of
+        // unread chats, which is not a part of the pre-Liquid Glass design.
+        let actualText = ""
         if self.badgeNode.text != actualText {
             self.badgeNode.text = actualText
             self.badgeNode.isHidden = actualText.isEmpty

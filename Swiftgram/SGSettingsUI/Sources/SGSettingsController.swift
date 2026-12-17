@@ -153,6 +153,11 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     let id = SGItemListCounter()
     
     entries.append(.header(id: id.count, section: .content, text: "tearsgram", badge: nil))
+    // MARK: Swiftgram
+    // The Old Design switch sits right under the header: it is the first thing on the screen, so it cannot get lost
+    // among the rest of the sections.
+    entries.append(.toggle(id: id.count, section: .content, settingName: .oldDesign, value: SGSimpleSettings.shared.oldDesign, text: i18n("Settings.Tabs.OldDesign", lang), enabled: true))
+    entries.append(.notice(id: id.count, section: .content, text: i18n("Settings.Tabs.OldDesign.Notice", lang)))
     entries.append(.disclosure(id: id.count, section: .content, link: .tearsgram, text: presentationData.strings.baseLanguageCode.hasPrefix("ru") ? "Приватность, удалённые сообщения, значок" : "Privacy, deleted messages, app badge"))
     
     entries.append(.searchInput(id: id.count, section: .search, title: NSAttributedString(string: "🔍"), text: state.searchQuery ?? "", placeholder: strings.Common_Search))
@@ -180,8 +185,6 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.toggle(id: id.count, section: .tabs, settingName: .tabBarSearchEnabled, value: SGSimpleSettings.shared.tabBarSearchEnabled, text: i18n("Settings.Tabs.SearchButton", lang), enabled: !SGSimpleSettings.shared.hideTabBar))
     entries.append(.toggle(id: id.count, section: .tabs, settingName: .wideTabBar, value: SGSimpleSettings.shared.wideTabBar, text: i18n("Settings.Tabs.WideTabBar", lang), enabled: !SGSimpleSettings.shared.hideTabBar))
     entries.append(.notice(id: id.count, section: .tabs, text: i18n("Settings.Tabs.WideTabBar.Notice", lang)))
-    entries.append(.toggle(id: id.count, section: .tabs, settingName: .oldDesign, value: SGSimpleSettings.shared.oldDesign, text: i18n("Settings.Tabs.OldDesign", lang), enabled: true))
-    entries.append(.notice(id: id.count, section: .tabs, text: i18n("Settings.Tabs.OldDesign.Notice", lang)))
     
     entries.append(.header(id: id.count, section: .folders, text: strings.Settings_ChatFolders.uppercased(), badge: nil))
     entries.append(.toggle(id: id.count, section: .folders, settingName: .foldersAtBottom, value: experimentalUISettings.foldersTabAtBottom, text: i18n("Settings.Folders.BottomTab", lang), enabled: true))

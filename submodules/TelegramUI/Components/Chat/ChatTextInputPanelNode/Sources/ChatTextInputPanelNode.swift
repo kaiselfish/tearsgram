@@ -3609,8 +3609,9 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         let attachmentButtonFrame = CGRect(origin: CGPoint(x: attachmentButtonX, y: textInputFrame.maxY - attachmentPillHeight), size: CGSize(width: 40.0, height: attachmentPillHeight))
         attachmentButtonX += 40.0 + 6.0
         // MARK: Swiftgram
+        // The classic design has no capsule behind the paperclip; only the field's own pill is filled.
         self.attachmentButtonBackground.isGlassHidden = SGSimpleSettings.shared.oldDesign
-        self.attachmentButtonBackground.classicFillColor = SGSimpleSettings.shared.oldDesign ? interfaceState.theme.chat.inputPanel.actionControlFillColor : nil
+        self.attachmentButtonBackground.classicFillColor = nil
         //
         self.attachmentButtonBackground.update(size: attachmentButtonFrame.size, cornerRadius: 40.0 * 0.5, isDark: interfaceState.theme.overallDarkAppearance, tintColor: defaultGlassTintColor, isInteractive: true, transition: ComponentTransition(transition))
 

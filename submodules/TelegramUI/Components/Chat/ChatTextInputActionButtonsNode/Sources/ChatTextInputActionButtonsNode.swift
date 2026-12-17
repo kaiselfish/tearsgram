@@ -380,8 +380,10 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
         // it is dissolved through the glass itself.
         let isRecording = interfaceState.inputTextPanelState.mediaRecordingState != nil
         // MARK: Swiftgram
+        // The classic design draws the microphone as a bare icon: the capsule appears only while recording, as the
+        // recording blob that the panel itself shows.
         self.micButtonBackgroundView.isGlassHidden = SGSimpleSettings.shared.oldDesign
-        self.micButtonBackgroundView.classicFillColor = SGSimpleSettings.shared.oldDesign ? interfaceState.theme.chat.inputPanel.actionControlFillColor : nil
+        self.micButtonBackgroundView.classicFillColor = nil
         //
         self.micButtonBackgroundView.update(size: size, cornerRadius: size.height * 0.5, isDark:  interfaceState.theme.overallDarkAppearance, tintColor: defaultGlassTintColor, isInteractive: true, isVisible: !isRecording, transition: ComponentTransition(transition))
         
@@ -542,8 +544,9 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
         transition.updateFrame(view: self.expandMediaInputButton, frame: CGRect(origin: CGPoint(), size: size))
         transition.updateFrame(view: self.expandMediaInputButtonBackgroundView, frame: CGRect(origin: CGPoint(), size: size))
         // MARK: Swiftgram
+        // A bare icon in the classic design, like the microphone and the paperclip.
         self.expandMediaInputButtonBackgroundView.isGlassHidden = SGSimpleSettings.shared.oldDesign
-        self.expandMediaInputButtonBackgroundView.classicFillColor = SGSimpleSettings.shared.oldDesign ? interfaceState.theme.chat.inputPanel.actionControlFillColor : nil
+        self.expandMediaInputButtonBackgroundView.classicFillColor = nil
         //
         self.expandMediaInputButtonBackgroundView.update(size: size, cornerRadius: size.height * 0.5, isDark: interfaceState.theme.overallDarkAppearance, tintColor: defaultGlassTintColor, isInteractive: true, transition: ComponentTransition(transition))
         if let image = self.expandMediaInputButtonIcon.image {
