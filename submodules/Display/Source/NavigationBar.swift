@@ -34,8 +34,12 @@ public final class NavigationBarTheme {
     /// a flat background instead of the glass capsules. Nil: from the theme's edge effect colour (see NavigationBarNode).
     public let backgroundColor: UIColor?
     public let separatorColor: UIColor?
+    /// The classic bar tints its buttons with the root navigation bar's own colours; the modern bar uses the composer
+    /// controls' colour instead, so the classic design needs them kept apart.
+    public let classicButtonColor: UIColor
+    public let classicDisabledButtonColor: UIColor
     
-    public init(overallDarkAppearance: Bool, buttonColor: UIColor, disabledButtonColor: UIColor, primaryTextColor: UIColor, badgeBackgroundColor: UIColor, badgeTextColor: UIColor, edgeEffectColor: UIColor? = nil, accentButtonColor: UIColor, accentDisabledButtonColor: UIColor, accentForegroundColor: UIColor, glassStyle: NavigationBar.GlassStyle = .default, glassTintColor: UIColor? = nil, backgroundColor: UIColor? = nil, separatorColor: UIColor? = nil) {
+    public init(overallDarkAppearance: Bool, buttonColor: UIColor, disabledButtonColor: UIColor, primaryTextColor: UIColor, badgeBackgroundColor: UIColor, badgeTextColor: UIColor, edgeEffectColor: UIColor? = nil, accentButtonColor: UIColor, accentDisabledButtonColor: UIColor, accentForegroundColor: UIColor, glassStyle: NavigationBar.GlassStyle = .default, glassTintColor: UIColor? = nil, backgroundColor: UIColor? = nil, separatorColor: UIColor? = nil, classicButtonColor: UIColor? = nil, classicDisabledButtonColor: UIColor? = nil) {
         self.overallDarkAppearance = overallDarkAppearance
         self.buttonColor = buttonColor
         self.disabledButtonColor = disabledButtonColor
@@ -50,6 +54,8 @@ public final class NavigationBarTheme {
         self.glassTintColor = glassTintColor
         self.backgroundColor = backgroundColor
         self.separatorColor = separatorColor
+        self.classicButtonColor = classicButtonColor ?? buttonColor
+        self.classicDisabledButtonColor = classicDisabledButtonColor ?? disabledButtonColor
     }
 }
 

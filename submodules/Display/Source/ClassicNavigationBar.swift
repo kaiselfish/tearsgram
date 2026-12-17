@@ -633,7 +633,7 @@ open class ClassicNavigationBar: ASDisplayNode, NavigationBar {
         self.backButtonNode = NavigationButtonNode()
         self.backButtonNode.hitTestSlop = UIEdgeInsets(top: 0.0, left: -20.0, bottom: 0.0, right: 0.0)
         
-        self.badgeNode = ClassicNavigationBarBadgeNode(fillColor: self.presentationData.theme.buttonColor, strokeColor: self.presentationData.theme.buttonColor, textColor: self.presentationData.theme.badgeTextColor)
+        self.badgeNode = ClassicNavigationBarBadgeNode(fillColor: self.presentationData.theme.classicButtonColor, strokeColor: self.presentationData.theme.classicButtonColor, textColor: self.presentationData.theme.badgeTextColor)
         self.badgeNode.isUserInteractionEnabled = false
         self.badgeNode.isHidden = true
         self.backButtonArrow = ASImageNode()
@@ -650,14 +650,14 @@ open class ClassicNavigationBar: ASDisplayNode, NavigationBar {
         self.buttonsContainerNode = ASDisplayNode()
         self.buttonsContainerNode.clipsToBounds = true
         
-        self.backButtonNode.color = self.presentationData.theme.buttonColor
-        self.backButtonNode.disabledColor = self.presentationData.theme.disabledButtonColor
-        self.leftButtonNode.color = self.presentationData.theme.buttonColor
-        self.leftButtonNode.disabledColor = self.presentationData.theme.disabledButtonColor
-        self.rightButtonNode.color = self.presentationData.theme.buttonColor
-        self.rightButtonNode.disabledColor = self.presentationData.theme.disabledButtonColor
+        self.backButtonNode.color = self.presentationData.theme.classicButtonColor
+        self.backButtonNode.disabledColor = self.presentationData.theme.classicDisabledButtonColor
+        self.leftButtonNode.color = self.presentationData.theme.classicButtonColor
+        self.leftButtonNode.disabledColor = self.presentationData.theme.classicDisabledButtonColor
+        self.rightButtonNode.color = self.presentationData.theme.classicButtonColor
+        self.rightButtonNode.disabledColor = self.presentationData.theme.classicDisabledButtonColor
         self.rightButtonNode.rippleColor = self.presentationData.theme.primaryTextColor.withAlphaComponent(0.05)
-        self.backButtonArrow.image = ClassicNavigationBar.backArrowImage(color: self.presentationData.theme.buttonColor)
+        self.backButtonArrow.image = ClassicNavigationBar.backArrowImage(color: self.presentationData.theme.classicButtonColor)
         if let title = self.title {
             self.titleNode.attributedText = NSAttributedString(string: title, font: ClassicNavigationBar.titleFont, textColor: self.presentationData.theme.primaryTextColor)
             self.titleNode.accessibilityLabel = title
@@ -757,21 +757,21 @@ open class ClassicNavigationBar: ASDisplayNode, NavigationBar {
             
             self.backgroundNode.updateColor(color: self.presentationData.theme.classicBackgroundColor, transition: transition)
             
-            self.backButtonNode.color = self.presentationData.theme.buttonColor
-            self.backButtonNode.disabledColor = self.presentationData.theme.disabledButtonColor
-            self.leftButtonNode.color = self.presentationData.theme.buttonColor
-            self.leftButtonNode.disabledColor = self.presentationData.theme.disabledButtonColor
-            self.rightButtonNode.color = self.presentationData.theme.buttonColor
-            self.rightButtonNode.disabledColor = self.presentationData.theme.disabledButtonColor
+            self.backButtonNode.color = self.presentationData.theme.classicButtonColor
+            self.backButtonNode.disabledColor = self.presentationData.theme.classicDisabledButtonColor
+            self.leftButtonNode.color = self.presentationData.theme.classicButtonColor
+            self.leftButtonNode.disabledColor = self.presentationData.theme.classicDisabledButtonColor
+            self.rightButtonNode.color = self.presentationData.theme.classicButtonColor
+            self.rightButtonNode.disabledColor = self.presentationData.theme.classicDisabledButtonColor
             self.rightButtonNode.rippleColor = self.presentationData.theme.primaryTextColor.withAlphaComponent(0.05)
-            self.backButtonArrow.image = ClassicNavigationBar.backArrowImage(color: self.presentationData.theme.buttonColor)
+            self.backButtonArrow.image = ClassicNavigationBar.backArrowImage(color: self.presentationData.theme.classicButtonColor)
             if let title = self.title {
                 self.titleNode.attributedText = NSAttributedString(string: title, font: ClassicNavigationBar.titleFont, textColor: self.presentationData.theme.primaryTextColor)
                 self.titleNode.accessibilityLabel = title
             }
             self.stripeNode.backgroundColor = self.presentationData.theme.classicSeparatorColor
             
-            self.badgeNode.updateTheme(fillColor: self.presentationData.theme.buttonColor, strokeColor: self.presentationData.theme.buttonColor, textColor: self.presentationData.theme.badgeTextColor)
+            self.badgeNode.updateTheme(fillColor: self.presentationData.theme.classicButtonColor, strokeColor: self.presentationData.theme.classicButtonColor, textColor: self.presentationData.theme.badgeTextColor)
             
             self.updateLeftButton(animated: false)
             self.requestLayout()
