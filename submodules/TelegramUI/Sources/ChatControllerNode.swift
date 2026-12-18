@@ -260,6 +260,10 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     // MARK: Swiftgram
     /// The classic 11.14 hairline along the top edge of the composer bar.
     private let classicInputPanelSeparatorNode: ASDisplayNode
+    /// The classic composer bar reaches the bottom edge of the screen, unlike the floating glass panel of
+    /// the modern design, which leaves the home indicator area to the wallpaper. This band continues the
+    /// bar's own background below it.
+    private let classicInputPanelBottomBackgroundNode: NavigationBackgroundNode
     //
     
     private var intrinsicInputPanelBackgroundNodeSize: CGSize?
@@ -848,6 +852,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         } else {
             self.inputPanelBackgroundNode = NavigationBackgroundNode(color: .clear)
         }
+        self.classicInputPanelBottomBackgroundNode = NavigationBackgroundNode(color: .clear)
         self.usePlainInputSeparator = usesPlainInputSeparator
         if !usesPlainInputSeparator {
             self.plainInputSeparatorAlpha = nil
@@ -861,6 +866,8 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         self.classicInputPanelSeparatorNode.isLayerBacked = true
         self.classicInputPanelSeparatorNode.isHidden = !isOldDesign
         self.inputPanelBackgroundNode.addSubnode(self.classicInputPanelSeparatorNode)
+        self.classicInputPanelBottomBackgroundNode.isHidden = !isOldDesign
+        self.classicInputPanelBottomBackgroundNode.isUserInteractionEnabled = false
         //
         self.navigateButtons = ChatHistoryNavigationButtons(theme: self.chatPresentationInterfaceState.theme, preferClearGlass: self.chatPresentationInterfaceState.preferredGlassType == .clear, dateTimeFormat: self.chatPresentationInterfaceState.dateTimeFormat, backgroundNode: self.backgroundNode, isChatRotated: historyNodeRotated)
         self.navigateButtons.accessibilityElementsHidden = true
@@ -964,6 +971,9 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         self.inputPanelContainerNode.addSubnode(self.inputPanelClippingNode)
         self.inputPanelContainerNode.addSubnode(self.inputPanelOverlayNode)
         self.inputPanelClippingNode.addSubnode(self.inputPanelBackgroundNode)
+        // MARK: Swiftgram
+        self.inputPanelClippingNode.insertSubnode(self.classicInputPanelBottomBackgroundNode, belowSubnode: self.inputPanelBackgroundNode)
+        //
         
         self.wrappingNode.contentNode.addSubnode(self.messageTransitionNode.overlayContainerNode)
 
@@ -2803,6 +2813,19 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         if SGSimpleSettings.shared.oldDesign {
             self.inputPanelBackgroundNode.update(size: apparentInputBackgroundFrame.size, transition: transition)
             transition.updateFrame(node: self.classicInputPanelSeparatorNode, frame: CGRect(origin: CGPoint(), size: CGSize(width: apparentInputBackgroundFrame.size.width, height: UIScreenPixel)))
+            // The classic bar runs to the bottom edge of the screen, while the floating glass panel of the modern
+            // design leaves the home indicator area to the wallpaper. The band continues the bar's background.
+            // With the keyboard up the bar sits right on top of it, and the band would only cover the keyboard.
+            let bottomBandHeight = (layout.inputHeight ?? 0.0).isZero ? max(0.0, layout.size.height - apparentInputBackgroundFrame.maxY) : 0.0
+            let bottomBackgroundFrame = CGRect(origin: CGPoint(x: 0.0, y: apparentInputBackgroundFrame.maxY), size: CGSize(width: layout.size.width, height: bottomBandHeight))
+            self.classicInputPanelBottomBackgroundNode.updateColor(color: self.inputPanelBackgroundNode.color, transition: .immediate)
+            transition.updateFrame(node: self.classicInputPanelBottomBackgroundNode, frame: bottomBackgroundFrame)
+            if !bottomBackgroundFrame.height.isZero {
+                self.classicInputPanelBottomBackgroundNode.update(size: bottomBackgroundFrame.size, transition: transition)
+            }
+            self.classicInputPanelBottomBackgroundNode.isHidden = self.inputPanelBackgroundNode.isHidden || bottomBackgroundFrame.height.isZero
+        } else {
+            self.classicInputPanelBottomBackgroundNode.isHidden = true
         }
         //
         

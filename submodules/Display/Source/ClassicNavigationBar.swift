@@ -1019,9 +1019,10 @@ open class ClassicNavigationBar: ASDisplayNode, NavigationBar {
             titleViewTransition.updateFrame(view: titleView, frame: titleFrame)
             
             if let titleView = titleView as? NavigationBarTitleView {
-                let titleWidth = size.width - (leftTitleInset > 0.0 ? leftTitleInset : rightTitleInset) - (rightTitleInset > 0.0 ? rightTitleInset : leftTitleInset)
-                
-                let _ = titleView.updateLayout(availableSize: CGSize(width: max(1.0, titleWidth), height: nominalHeight), transition: titleViewTransition)
+                // The title view centres its content in the size it is given, and its frame is already centred,
+                // so the size must be symmetric: an asymmetric band (back button on the left, a wide chat avatar on
+                // the right) used to pull the chat title off the bar's centre.
+                let _ = titleView.updateLayout(availableSize: titleSize, transition: titleViewTransition)
             }
             
             if let transitionState = self.transitionState, let otherNavigationBar = transitionState.navigationBar {
