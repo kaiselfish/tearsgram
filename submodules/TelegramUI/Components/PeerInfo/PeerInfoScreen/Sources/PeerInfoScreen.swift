@@ -5549,7 +5549,8 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             standaloneSearchImage: PresentationResourcesRootController.navigationCompactSearchWhiteIcon(theme),
             searchWithTagsImage: PresentationResourcesRootController.navigationCompactTagsSearchWhiteIcon(theme),
             searchLabel: strings.Common_Search,
-            moreLabel: strings.Common_More
+            moreLabel: strings.Common_More,
+            back: SGSimpleSettings.shared.oldDesign ? strings.Common_Back : ""
         )
         self.cachedNavigationItemResources = (theme, strings, resources)
         return resources

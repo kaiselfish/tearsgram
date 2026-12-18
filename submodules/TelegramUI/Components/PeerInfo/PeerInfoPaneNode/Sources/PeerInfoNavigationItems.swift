@@ -17,8 +17,12 @@ public struct PeerInfoNavigationItemResources: Equatable {
     public var searchWithTagsImage: UIImage?
     public var searchLabel: String
     public var moreLabel: String
+    // MARK: Swiftgram
+    /// Title of the bar's back button. Empty keeps the modern design's icon-only back (a glass circle);
+    /// Old Design wants the classic "< Back" text.
+    public var back: String
 
-    public init(edit: String, cancel: String, done: String, qrCodeImage: UIImage?, qrCodeLabel: String, postStoryImage: UIImage?, postStoryLabel: String, standaloneSearchImage: UIImage?, searchWithTagsImage: UIImage?, searchLabel: String, moreLabel: String) {
+    public init(edit: String, cancel: String, done: String, qrCodeImage: UIImage?, qrCodeLabel: String, postStoryImage: UIImage?, postStoryLabel: String, standaloneSearchImage: UIImage?, searchWithTagsImage: UIImage?, searchLabel: String, moreLabel: String, back: String = "") {
         self.edit = edit
         self.cancel = cancel
         self.done = done
@@ -30,6 +34,7 @@ public struct PeerInfoNavigationItemResources: Equatable {
         self.searchWithTagsImage = searchWithTagsImage
         self.searchLabel = searchLabel
         self.moreLabel = moreLabel
+        self.back = back
     }
 }
 
@@ -120,7 +125,7 @@ public final class PeerInfoNavigationItems {
             item.requiresOwnSection = true
         // MARK: Swiftgram
         case .back:
-            item = UIBarButtonItem(backButtonAppearanceWithTitle: "", target: nil, action: nil)
+            item = UIBarButtonItem(backButtonAppearanceWithTitle: resources.back, target: nil, action: nil)
         case .select, .editPhoto, .editVideo, .more, .search, .sort:
             // These are produced by no set (more/search/sort map to the slot above).
             return nil

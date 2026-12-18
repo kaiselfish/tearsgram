@@ -23,6 +23,9 @@ import UndoUI
 import HorizontalTabsComponent
 import GlassBackgroundComponent
 import EdgeEffect
+// MARK: Swiftgram
+import SGSimpleSettings
+//
 
 final class PeerInfoPaneWrapper {
     let key: PeerInfoPaneKey
@@ -398,6 +401,297 @@ struct PeerInfoPaneSpecifier: Equatable {
     var icons: [ProfileGiftsContext.State.StarGift]
 }
 
+// MARK: Swiftgram
+/// The classic (11.14) profile tab bar: a plain full-width strip with the tab titles spread across it and a short
+/// accent line under the selected one. Ported from the 11.14 `PeerInfoPaneTabsContainerNode`; the modern design
+/// replaced it with a floating glass pill built from `HorizontalTabsComponent`.
+final class PeerInfoPaneTabsContainerNode: ASDisplayNode {
+    private let context: AccountContext
+    private let scrollNode: ASScrollNode
+    private var paneNodes: [PeerInfoPaneKey: PeerInfoPaneTabsContainerPaneNode] = [:]
+    private let selectedLineNode: ASImageNode
+    
+    private var currentParams: ([PeerInfoPaneSpecifier], PeerInfoPaneKey?, Bool, PresentationData)?
+    
+    var requestSelectPane: ((PeerInfoPaneKey) -> Void)?
+    
+    init(context: AccountContext) {
+        self.context = context
+        self.scrollNode = ASScrollNode()
+        
+        self.selectedLineNode = ASImageNode()
+        self.selectedLineNode.displaysAsynchronously = false
+        self.selectedLineNode.displayWithoutProcessing = true
+        
+        super.init()
+        
+        self.scrollNode.view.disablesInteractiveTransitionGestureRecognizerNow = { [weak self] in
+            guard let strongSelf = self else {
+                return false
+            }
+            return strongSelf.scrollNode.view.contentOffset.x > .ulpOfOne
+        }
+        self.scrollNode.view.showsHorizontalScrollIndicator = false
+        self.scrollNode.view.scrollsToTop = false
+        if #available(iOS 11.0, *) {
+            self.scrollNode.view.contentInsetAdjustmentBehavior = .never
+        }
+        
+        self.addSubnode(self.scrollNode)
+        self.scrollNode.addSubnode(self.selectedLineNode)
+    }
+    
+    func update(size: CGSize, presentationData: PresentationData, paneList: [PeerInfoPaneSpecifier], selectedPane: PeerInfoPaneKey?, disableSwitching: Bool, transitionFraction: CGFloat, transition: ContainedViewLayoutTransition) {
+        transition.updateFrame(node: self.scrollNode, frame: CGRect(origin: CGPoint(), size: size))
+        
+        let focusOnSelectedPane = self.currentParams?.1 != selectedPane
+        
+        if self.currentParams?.3.theme !== presentationData.theme {
+            self.selectedLineNode.image = generateImage(CGSize(width: 7.0, height: 4.0), rotatedContext: { size, context in
+                context.clear(CGRect(origin: CGPoint(), size: size))
+                context.setFillColor(presentationData.theme.list.itemAccentColor.cgColor)
+                context.fillEllipse(in: CGRect(origin: CGPoint(), size: CGSize(width: size.width, height: size.width)))
+            })?.stretchableImage(withLeftCapWidth: 4, topCapHeight: 1)
+        }
+        
+        if self.currentParams?.0 != paneList || self.currentParams?.1 != selectedPane || self.currentParams?.3 !== presentationData {
+            for specifier in paneList {
+                let paneNode: PeerInfoPaneTabsContainerPaneNode
+                if let current = self.paneNodes[specifier.key] {
+                    paneNode = current
+                } else {
+                    paneNode = PeerInfoPaneTabsContainerPaneNode(pressed: { [weak self] in
+                        self?.paneSelected(specifier.key)
+                    })
+                    self.paneNodes[specifier.key] = paneNode
+                }
+                paneNode.updateText(context: self.context, title: specifier.title, icons: specifier.icons, isSelected: selectedPane == specifier.key, presentationData: presentationData)
+            }
+            var removeKeys: [PeerInfoPaneKey] = []
+            for (key, _) in self.paneNodes {
+                if !paneList.contains(where: { $0.key == key }) {
+                    removeKeys.append(key)
+                }
+            }
+            for key in removeKeys {
+                if let paneNode = self.paneNodes.removeValue(forKey: key) {
+                    paneNode.removeFromSupernode()
+                }
+            }
+        }
+        self.currentParams = (paneList, selectedPane, disableSwitching, presentationData)
+        
+        var tabSizes: [(PeerInfoPaneKey, CGSize, PeerInfoPaneTabsContainerPaneNode, Bool)] = []
+        var totalRawTabSize: CGFloat = 0.0
+        var selectionFrames: [CGRect] = []
+        
+        for specifier in paneList {
+            guard let paneNode = self.paneNodes[specifier.key] else {
+                continue
+            }
+            let wasAdded = paneNode.supernode == nil
+            if wasAdded {
+                self.scrollNode.addSubnode(paneNode)
+            }
+            let paneNodeWidth = paneNode.updateLayout(height: size.height)
+            let paneNodeSize = CGSize(width: paneNodeWidth, height: size.height)
+            tabSizes.append((specifier.key, paneNodeSize, paneNode, wasAdded))
+            totalRawTabSize += paneNodeSize.width
+        }
+        
+        let minSpacing: CGFloat = 26.0
+        if tabSizes.count <= 1 {
+            for i in 0 ..< tabSizes.count {
+                let (paneKey, paneNodeSize, paneNode, wasAdded) = tabSizes[i]
+                let leftOffset: CGFloat = 16.0
+                
+                let paneFrame = CGRect(origin: CGPoint(x: leftOffset, y: floor((size.height - paneNodeSize.height) / 2.0)), size: paneNodeSize)
+                
+                let paneAlpha: CGFloat
+                if disableSwitching {
+                    paneAlpha = paneKey == selectedPane ? 1.0 : 0.5
+                } else {
+                    paneAlpha = 1.0
+                }
+                
+                if wasAdded {
+                    paneNode.frame = paneFrame
+                    paneNode.alpha = 0.0
+                } else {
+                    transition.updateFrameAdditiveToCenter(node: paneNode, frame: paneFrame)
+                }
+                transition.updateAlpha(node: paneNode, alpha: paneAlpha)
+                
+                let areaSideInset: CGFloat = 16.0
+                paneNode.updateArea(size: paneFrame.size, sideInset: areaSideInset)
+                paneNode.hitTestSlop = UIEdgeInsets(top: 0.0, left: -areaSideInset, bottom: 0.0, right: -areaSideInset)
+                
+                selectionFrames.append(paneFrame)
+            }
+            self.scrollNode.view.contentSize = CGSize(width: size.width, height: size.height)
+        } else if totalRawTabSize + CGFloat(tabSizes.count + 1) * minSpacing <= size.width {
+            let availableSpace = size.width
+            let availableSpacing = availableSpace - totalRawTabSize
+            let perTabSpacing = floor(availableSpacing / CGFloat(tabSizes.count + 1))
+            
+            let normalizedPerTabWidth = floor(availableSpace / CGFloat(tabSizes.count))
+            var maxSpacing: CGFloat = 0.0
+            var minSpacing: CGFloat = .greatestFiniteMagnitude
+            for i in 0 ..< tabSizes.count - 1 {
+                let distanceToNextBoundary = (normalizedPerTabWidth - tabSizes[i].1.width) / 2.0
+                let nextDistanceToBoundary = (normalizedPerTabWidth - tabSizes[i + 1].1.width) / 2.0
+                let distance = nextDistanceToBoundary + distanceToNextBoundary
+                maxSpacing = max(distance, maxSpacing)
+                minSpacing = min(distance, minSpacing)
+            }
+            
+            if minSpacing >= 100.0 || (maxSpacing / minSpacing) < 0.2 {
+                for i in 0 ..< tabSizes.count {
+                    let (paneKey, paneNodeSize, paneNode, wasAdded) = tabSizes[i]
+                    
+                    let paneFrame = CGRect(origin: CGPoint(x: CGFloat(i) * normalizedPerTabWidth + floor((normalizedPerTabWidth - paneNodeSize.width) / 2.0), y: floor((size.height - paneNodeSize.height) / 2.0)), size: paneNodeSize)
+                    
+                    let paneAlpha: CGFloat
+                    if disableSwitching {
+                        paneAlpha = paneKey == selectedPane ? 1.0 : 0.5
+                    } else {
+                        paneAlpha = 1.0
+                    }
+                    
+                    if wasAdded {
+                        paneNode.frame = paneFrame
+                        paneNode.alpha = 0.0
+                    } else {
+                        transition.updateFrameAdditiveToCenter(node: paneNode, frame: paneFrame)
+                    }
+                    
+                    transition.updateAlpha(node: paneNode, alpha: paneAlpha)
+                    
+                    let areaSideInset = floor((normalizedPerTabWidth - paneNodeSize.width) / 2.0)
+                    paneNode.updateArea(size: paneFrame.size, sideInset: areaSideInset)
+                    paneNode.hitTestSlop = UIEdgeInsets(top: 0.0, left: -areaSideInset, bottom: 0.0, right: -areaSideInset)
+                    
+                    selectionFrames.append(paneFrame)
+                }
+            } else {
+                var leftOffset = perTabSpacing
+                for i in 0 ..< tabSizes.count {
+                    let (paneKey, paneNodeSize, paneNode, wasAdded) = tabSizes[i]
+                    
+                    let paneFrame = CGRect(origin: CGPoint(x: leftOffset, y: floor((size.height - paneNodeSize.height) / 2.0)), size: paneNodeSize)
+                    
+                    let paneAlpha: CGFloat
+                    if disableSwitching {
+                        paneAlpha = paneKey == selectedPane ? 1.0 : 0.5
+                    } else {
+                        paneAlpha = 1.0
+                    }
+                    
+                    if wasAdded {
+                        paneNode.frame = paneFrame
+                        paneNode.alpha = 0.0
+                    } else {
+                        transition.updateFrameAdditiveToCenter(node: paneNode, frame: paneFrame)
+                    }
+                    
+                    transition.updateAlpha(node: paneNode, alpha: paneAlpha)
+                    
+                    let areaSideInset = floor(perTabSpacing / 2.0)
+                    paneNode.updateArea(size: paneFrame.size, sideInset: areaSideInset)
+                    paneNode.hitTestSlop = UIEdgeInsets(top: 0.0, left: -areaSideInset, bottom: 0.0, right: -areaSideInset)
+                    
+                    leftOffset += paneNodeSize.width + perTabSpacing
+                    
+                    selectionFrames.append(paneFrame)
+                }
+            }
+            self.scrollNode.view.contentSize = CGSize(width: size.width, height: size.height)
+        } else {
+            let sideInset: CGFloat = 16.0
+            var leftOffset: CGFloat = sideInset
+            for i in 0 ..< tabSizes.count {
+                let (paneKey, paneNodeSize, paneNode, wasAdded) = tabSizes[i]
+                let paneFrame = CGRect(origin: CGPoint(x: leftOffset, y: floor((size.height - paneNodeSize.height) / 2.0)), size: paneNodeSize)
+                
+                let paneAlpha: CGFloat
+                if disableSwitching {
+                    paneAlpha = paneKey == selectedPane ? 1.0 : 0.5
+                } else {
+                    paneAlpha = 1.0
+                }
+                
+                if wasAdded {
+                    paneNode.frame = paneFrame
+                    paneNode.alpha = 0.0
+                } else {
+                    transition.updateFrameAdditiveToCenter(node: paneNode, frame: paneFrame)
+                }
+                
+                transition.updateAlpha(node: paneNode, alpha: paneAlpha)
+                
+                paneNode.updateArea(size: paneFrame.size, sideInset: minSpacing)
+                paneNode.hitTestSlop = UIEdgeInsets(top: 0.0, left: -minSpacing, bottom: 0.0, right: -minSpacing)
+                
+                selectionFrames.append(paneFrame)
+                
+                leftOffset += paneNodeSize.width + minSpacing
+            }
+            self.scrollNode.view.contentSize = CGSize(width: leftOffset - minSpacing + sideInset, height: size.height)
+        }
+        
+        var selectedFrame: CGRect?
+        if let selectedPane = selectedPane, let currentIndex = paneList.firstIndex(where: { $0.key == selectedPane }) {
+            if currentIndex != 0 && transitionFraction > 0.0 {
+                let currentFrame = selectionFrames[currentIndex]
+                let previousFrame = selectionFrames[currentIndex - 1]
+                selectedFrame = interpolateFrame(from: currentFrame, to: previousFrame, t: abs(transitionFraction))
+            } else if currentIndex != paneList.count - 1 && transitionFraction < 0.0 {
+                let currentFrame = selectionFrames[currentIndex]
+                let previousFrame = selectionFrames[currentIndex + 1]
+                selectedFrame = interpolateFrame(from: currentFrame, to: previousFrame, t: abs(transitionFraction))
+            } else {
+                selectedFrame = selectionFrames[currentIndex]
+            }
+        }
+        
+        if let selectedFrame = selectedFrame {
+            let wasAdded = self.selectedLineNode.isHidden
+            self.selectedLineNode.isHidden = false
+            let lineFrame = CGRect(origin: CGPoint(x: selectedFrame.minX, y: size.height - 4.0), size: CGSize(width: selectedFrame.width, height: 4.0))
+            if wasAdded {
+                self.selectedLineNode.frame = lineFrame
+                self.selectedLineNode.alpha = 0.0
+                transition.updateAlpha(node: self.selectedLineNode, alpha: 1.0)
+            } else {
+                transition.updateFrame(node: self.selectedLineNode, frame: lineFrame)
+            }
+            if focusOnSelectedPane {
+                if selectedPane == paneList.first?.key {
+                    transition.updateBounds(node: self.scrollNode, bounds: CGRect(origin: CGPoint(), size: self.scrollNode.bounds.size))
+                } else if selectedPane == paneList.last?.key {
+                    transition.updateBounds(node: self.scrollNode, bounds: CGRect(origin: CGPoint(x: max(0.0, self.scrollNode.view.contentSize.width - self.scrollNode.bounds.width), y: 0.0), size: self.scrollNode.bounds.size))
+                } else {
+                    let contentOffsetX = max(0.0, min(self.scrollNode.view.contentSize.width - self.scrollNode.bounds.width, floor(selectedFrame.midX - self.scrollNode.bounds.width / 2.0)))
+                    transition.updateBounds(node: self.scrollNode, bounds: CGRect(origin: CGPoint(x: contentOffsetX, y: 0.0), size: self.scrollNode.bounds.size))
+                }
+            }
+        } else {
+            self.selectedLineNode.isHidden = true
+        }
+    }
+    
+    private func paneSelected(_ key: PeerInfoPaneKey) {
+        guard let currentParams = self.currentParams else {
+            return
+        }
+        if currentParams.2 {
+            return
+        }
+        self.requestSelectPane?(key)
+    }
+}
+//
+
 private func interpolateFrame(from fromValue: CGRect, to toValue: CGRect, t: CGFloat) -> CGRect {
     return CGRect(x: floorToScreenPixels(toValue.origin.x * t + fromValue.origin.x * (1.0 - t)), y: floorToScreenPixels(toValue.origin.y * t + fromValue.origin.y * (1.0 - t)), width: floorToScreenPixels(toValue.size.width * t + fromValue.size.width * (1.0 - t)), height: floorToScreenPixels(toValue.size.height * t + fromValue.size.height * (1.0 - t)))
 }
@@ -591,6 +885,14 @@ final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizerDelegat
     private let tabsBackgroundView: GlassBackgroundView
     private let tabsContainer = ComponentView<Empty>()
     private var didJustReorderTabs = false
+    // MARK: Swiftgram
+    /// The classic 11.14 profile tab bar (plain strip + accent underline) shown instead of the glass pill
+    /// when Old Design is on.
+    private let classicTabsContainerNode: PeerInfoPaneTabsContainerNode
+    private let classicTabsAdditionalBackgroundNode: ASDisplayNode
+    private let classicTabsCoveringBackgroundNode: NavigationBackgroundNode
+    private let classicTabsSeparatorNode: ASDisplayNode
+    //
     
     private var actionPanel: ComponentView<Empty>?
     
@@ -668,13 +970,69 @@ final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizerDelegat
         self.tabsBackgroundContainer = GlassBackgroundContainerView()
         self.tabsBackgroundView = GlassBackgroundView()
         
+        // MARK: Swiftgram
+        self.classicTabsContainerNode = PeerInfoPaneTabsContainerNode(context: context)
+        self.classicTabsAdditionalBackgroundNode = ASDisplayNode()
+        self.classicTabsCoveringBackgroundNode = NavigationBackgroundNode(color: .clear)
+        self.classicTabsCoveringBackgroundNode.isUserInteractionEnabled = false
+        self.classicTabsSeparatorNode = ASDisplayNode()
+        self.classicTabsSeparatorNode.isLayerBacked = true
+        //
+        
         self.headerContainer = SparseContainerView()
         
         super.init()
         
         self.tabsBackgroundContainer.contentView.addSubview(self.tabsBackgroundView)
         self.headerContainer.addSubview(self.tabsBackgroundContainer)
+        
+        // MARK: Swiftgram
+        let isOldDesign = SGSimpleSettings.shared.oldDesign
+        self.addSubnode(self.classicTabsAdditionalBackgroundNode)
+        self.addSubnode(self.classicTabsCoveringBackgroundNode)
+        self.addSubnode(self.classicTabsContainerNode)
+        self.addSubnode(self.classicTabsSeparatorNode)
+        self.classicTabsAdditionalBackgroundNode.isHidden = !isOldDesign
+        self.classicTabsCoveringBackgroundNode.isHidden = !isOldDesign
+        self.classicTabsContainerNode.isHidden = !isOldDesign
+        self.classicTabsSeparatorNode.isHidden = !isOldDesign
+        self.classicTabsContainerNode.requestSelectPane = { [weak self] key in
+            self?.selectPaneFromTabs(key)
+        }
+        //
     }
+    
+    // MARK: Swiftgram
+    private func selectPaneFromTabs(_ paneKey: PeerInfoPaneKey) {
+        if self.currentPaneKey == paneKey {
+            if let requestExpandTabs = self.requestExpandTabs, requestExpandTabs() {
+            } else {
+                let _ = self.currentPane?.node.scrollToTop()
+            }
+            return
+        }
+        if self.currentPanes[paneKey] != nil {
+            self.currentPaneKey = paneKey
+            
+            if let (size, sideInset, topInset, bottomInset, deviceMetrics, visibleHeight, expansionFraction, presentationData, data, areTabsHidden, disableTabSwitching, navigationHeight) = self.currentParams {
+                self.update(size: size, sideInset: sideInset, topInset: topInset, bottomInset: bottomInset, deviceMetrics: deviceMetrics, visibleHeight: visibleHeight, expansionFraction: expansionFraction, presentationData: presentationData, data: data, areTabsHidden: areTabsHidden, disableTabSwitching: disableTabSwitching, navigationHeight: navigationHeight, transition: .animated(duration: 0.4, curve: .spring))
+                
+                self.currentPaneUpdated?(true)
+                
+                self.currentPaneStatusPromise.set(self.currentPane?.node.status ?? .single(nil))
+                self.nextPaneStatusPromise.set(.single(nil))
+                self.paneTransitionPromise.set(nil)
+            }
+        } else if self.pendingSwitchToPaneKey != paneKey {
+            self.pendingSwitchToPaneKey = paneKey
+            self.expandOnSwitch = true
+            
+            if let (size, sideInset, topInset, bottomInset, deviceMetrics, visibleHeight, expansionFraction, presentationData, data, areTabsHidden, disableTabSwitching, navigationHeight) = self.currentParams {
+                self.update(size: size, sideInset: sideInset, topInset: topInset, bottomInset: bottomInset, deviceMetrics: deviceMetrics, visibleHeight: visibleHeight, expansionFraction: expansionFraction, presentationData: presentationData, data: data, areTabsHidden: areTabsHidden, disableTabSwitching: disableTabSwitching, navigationHeight: navigationHeight, transition: .animated(duration: 0.4, curve: .spring))
+            }
+        }
+    }
+    //
     
     override func didLoad() {
         super.didLoad()
@@ -692,9 +1050,15 @@ final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizerDelegat
             guard let currentPaneKey = strongSelf.currentPaneKey, let availablePanes = currentParams.data?.availablePanes, let index = availablePanes.firstIndex(of: currentPaneKey) else {
                 return []
             }
-            if let tabsContainerView = strongSelf.tabsContainer.view, tabsContainerView.bounds.contains(strongSelf.view.convert(point, to: tabsContainerView)) {
+            // MARK: Swiftgram
+            if SGSimpleSettings.shared.oldDesign {
+                if strongSelf.classicTabsContainerNode.bounds.contains(strongSelf.view.convert(point, to: strongSelf.classicTabsContainerNode.view)) {
+                    return []
+                }
+            } else if let tabsContainerView = strongSelf.tabsContainer.view, tabsContainerView.bounds.contains(strongSelf.view.convert(point, to: tabsContainerView)) {
                 return []
             }
+            //
             if case .savedMessagesChats = currentPaneKey {
                 if index == 0 {
                     return .leftCenter
@@ -975,8 +1339,12 @@ final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizerDelegat
         
         self.currentParams = (size, sideInset, topInset, bottomInset, deviceMetrics, visibleHeight, expansionFraction, presentationData, data, areTabsHidden, disableTabSwitching, navigationHeight)
         
+        // MARK: Swiftgram
+        let isOldDesign = SGSimpleSettings.shared.oldDesign
         let backgroundColor: UIColor
-        if self.currentPaneKey == .gifts {
+        if isOldDesign {
+            backgroundColor = presentationData.theme.list.plainBackgroundColor
+        } else if self.currentPaneKey == .gifts {
             backgroundColor = presentationData.theme.list.blocksBackgroundColor
         } else {
             if self.currentPaneKey == .stories || self.currentPaneKey == .storyArchive {
@@ -990,8 +1358,8 @@ final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizerDelegat
 
         let isScrollingLockedAtTop = expansionFraction < 1.0 - CGFloat.ulpOfOne
 
-        let tabsHeight: CGFloat = 40.0
-        let effectiveTabsHeight: CGFloat = areTabsHidden ? 0.0 : (10.0 + tabsHeight + 10.0 + 6.0)
+        let tabsHeight: CGFloat = isOldDesign ? 48.0 : 40.0
+        let effectiveTabsHeight: CGFloat = areTabsHidden ? 0.0 : (isOldDesign ? tabsHeight : (10.0 + tabsHeight + 10.0 + 6.0))
         
         let paneFrame = CGRect(origin: CGPoint(x: self.stripInsets.left, y: -topInset), size: CGSize(width: size.width - self.stripInsets.left - self.stripInsets.right, height: topInset + size.height))
         
@@ -1271,6 +1639,73 @@ final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizerDelegat
             }
         }
         
+        // MARK: Swiftgram
+        if isOldDesign {
+            self.tabsBackgroundContainer.isHidden = true
+            
+            let classicTabsWidth = max(0.0, size.width - self.stripInsets.left - self.stripInsets.right)
+            let classicTabsFrame = CGRect(origin: CGPoint(x: self.stripInsets.left, y: -tabsOffset), size: CGSize(width: classicTabsWidth, height: tabsHeight))
+            transition.updateFrame(node: self.classicTabsContainerNode, frame: classicTabsFrame)
+            transition.updateAlpha(node: self.classicTabsContainerNode, alpha: tabsAlpha)
+            
+            self.classicTabsCoveringBackgroundNode.updateColor(color: presentationData.theme.rootController.navigationBar.opaqueBackgroundColor, transition: .immediate)
+            self.classicTabsAdditionalBackgroundNode.backgroundColor = presentationData.theme.list.itemBlocksBackgroundColor
+            self.classicTabsSeparatorNode.backgroundColor = presentationData.theme.list.itemBlocksSeparatorColor
+            
+            let classicTabsBackgroundFrame = CGRect(origin: CGPoint(x: 0.0, y: -UIScreenPixel - tabsOffset), size: CGSize(width: size.width, height: tabsHeight + UIScreenPixel))
+            transition.updateFrame(node: self.classicTabsAdditionalBackgroundNode, frame: classicTabsBackgroundFrame)
+            transition.updateFrame(node: self.classicTabsCoveringBackgroundNode, frame: classicTabsBackgroundFrame)
+            transition.updateAlpha(node: self.classicTabsCoveringBackgroundNode, alpha: expansionFraction)
+            self.classicTabsCoveringBackgroundNode.update(size: classicTabsBackgroundFrame.size, transition: transition)
+            transition.updateFrame(node: self.classicTabsSeparatorNode, frame: CGRect(origin: CGPoint(x: 0.0, y: tabsHeight - tabsOffset), size: CGSize(width: size.width, height: UIScreenPixel)))
+            
+            self.classicTabsContainerNode.update(size: CGSize(width: classicTabsWidth, height: tabsHeight), presentationData: presentationData, paneList: availablePanes.map { key in
+                let title: String
+                var icons: [ProfileGiftsContext.State.StarGift] = []
+                switch key {
+                case .stories:
+                    title = presentationData.strings.PeerInfo_PaneStories
+                case .storyArchive:
+                    title = presentationData.strings.PeerInfo_PaneArchivedStories
+                case .botPreview:
+                    title = presentationData.strings.PeerInfo_PaneBotPreviews
+                case .media:
+                    title = presentationData.strings.PeerInfo_PaneMedia
+                case .files:
+                    title = presentationData.strings.PeerInfo_PaneFiles
+                case .links:
+                    title = presentationData.strings.PeerInfo_PaneLinks
+                case .voice:
+                    title = presentationData.strings.PeerInfo_PaneVoiceAndVideo
+                case .gifs:
+                    title = presentationData.strings.PeerInfo_PaneGifs
+                case .music:
+                    title = presentationData.strings.PeerInfo_PaneAudio
+                case .groupsInCommon:
+                    title = presentationData.strings.PeerInfo_PaneGroups
+                case .members:
+                    title = presentationData.strings.PeerInfo_PaneMembers
+                case .similarChannels:
+                    title = presentationData.strings.PeerInfo_PaneRecommended
+                case .similarBots:
+                    title = presentationData.strings.PeerInfo_PaneRecommendedBots
+                case .savedMessagesChats:
+                    title = presentationData.strings.DialogList_TabTitle
+                case .savedMessages:
+                    title = presentationData.strings.PeerInfo_SavedMessagesTabTitle
+                case .gifts:
+                    title = presentationData.strings.PeerInfo_PaneGifts
+                    if let gifts = data?.profileGiftsContext?.currentState?.gifts.prefix(3) {
+                        icons = Array(gifts)
+                    }
+                case .polls:
+                    title = presentationData.strings.PeerInfo_PanePolls
+                }
+                return PeerInfoPaneSpecifier(key: key, title: title, icons: icons)
+            }, selectedPane: self.currentPaneKey, disableSwitching: disableTabSwitching, transitionFraction: self.transitionFraction, transition: transition)
+        } else {
+            self.tabsBackgroundContainer.isHidden = false
+            
         let tabsSideInset: CGFloat = sideInset + 16.0
         
         let tabsContainerSize = CGSize(width: size.width - self.stripInsets.left - self.stripInsets.right - tabsSideInset * 2.0, height: tabsHeight)
@@ -1338,36 +1773,7 @@ final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizerDelegat
                         content: content,
                         badge: nil,
                         action: { [weak self] in
-                            guard let self else {
-                                return
-                            }
-                            if self.currentPaneKey == paneKey {
-                                if let requestExpandTabs = self.requestExpandTabs, requestExpandTabs() {
-                                } else {
-                                    let _ = self.currentPane?.node.scrollToTop()
-                                }
-                                return
-                            }
-                            if self.currentPanes[paneKey] != nil {
-                                self.currentPaneKey = paneKey
-                                
-                                if let (size, sideInset, topInset, bottomInset, deviceMetrics, visibleHeight, expansionFraction, presentationData, data, areTabsHidden, disableTabSwitching, navigationHeight) = self.currentParams {
-                                    self.update(size: size, sideInset: sideInset, topInset: topInset, bottomInset: bottomInset, deviceMetrics: deviceMetrics, visibleHeight: visibleHeight, expansionFraction: expansionFraction, presentationData: presentationData, data: data, areTabsHidden: areTabsHidden, disableTabSwitching: disableTabSwitching, navigationHeight: navigationHeight, transition: .animated(duration: 0.4, curve: .spring))
-                                    
-                                    self.currentPaneUpdated?(true)
-                                    
-                                    self.currentPaneStatusPromise.set(self.currentPane?.node.status ?? .single(nil))
-                                    self.nextPaneStatusPromise.set(.single(nil))
-                                    self.paneTransitionPromise.set(nil)
-                                }
-                            } else if self.pendingSwitchToPaneKey != paneKey {
-                                self.pendingSwitchToPaneKey = paneKey
-                                self.expandOnSwitch = true
-                                
-                                if let (size, sideInset, topInset, bottomInset, deviceMetrics, visibleHeight, expansionFraction, presentationData, data, areTabsHidden, disableTabSwitching, navigationHeight) = self.currentParams {
-                                    self.update(size: size, sideInset: sideInset, topInset: topInset, bottomInset: bottomInset, deviceMetrics: deviceMetrics, visibleHeight: visibleHeight, expansionFraction: expansionFraction, presentationData: presentationData, data: data, areTabsHidden: areTabsHidden, disableTabSwitching: disableTabSwitching, navigationHeight: navigationHeight, transition: .animated(duration: 0.4, curve: .spring))
-                                }
-                            }
+                            self?.selectPaneFromTabs(paneKey)
                         },
                         contextAction: paneKey != availablePanes.first && canManageTabs && canReorder ? { [weak self] sourceView, gesture in
                             guard let self else {
@@ -1407,6 +1813,8 @@ final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizerDelegat
             
             tabsContainerView.updateTabSwitchFraction(fraction: self.transitionFraction, isDragging: self.isDraggingTabs, transition: ComponentTransition(transition))
         }
+        }
+        //
                 
         for (_, pane) in self.pendingPanes {
             let paneTransition: ContainedViewLayoutTransition = .immediate
